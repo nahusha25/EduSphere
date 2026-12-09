@@ -105,6 +105,13 @@
             </div>
             <div class="flex items-center gap-2">
               <span
+                v-if="cls.attendance_status"
+                class="odoo-pill"
+                :class="cls.attendance_status === 'Present' ? 'odoo-pill-success' : cls.attendance_status === 'Absent' ? 'odoo-pill-danger' : 'odoo-pill-warning'"
+              >
+                {{ cls.attendance_status }}
+              </span>
+              <span
                 class="odoo-pill"
                 :class="cls.is_lab ? 'odoo-pill-info' : 'odoo-pill-neutral'"
               >
@@ -192,7 +199,7 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { portalCall } from '@/lib/api'
 import StudentIdCardModal from '@/components/StudentIdCardModal.vue'
 import { UserCheck, GraduationCap, Banknote, CreditCard as IdCard, Printer, Bell, MessageSquare } from 'lucide-vue-next'
@@ -224,7 +231,7 @@ async function openIdCard() {
   }
 }
 
-onMounted(async () => {
+async function loadOverview() {
   try {
     const [ov, nList] = await Promise.all([
       portalCall('get_student_overview'),
@@ -235,5 +242,20 @@ onMounted(async () => {
   } catch (err) {
     error.value = err.message || 'Failed to load student overview'
   }
+}
+
+function handleVisibilityChange() {
+  if (document.visibilityState === 'visible') {
+    loadOverview()
+  }
+}
+
+onMounted(() => {
+  loadOverview()
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
 })
 </script>

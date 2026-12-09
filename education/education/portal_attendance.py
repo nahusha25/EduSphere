@@ -169,11 +169,40 @@ def get_teacher_attendance_options(date: str | None = None, schedule: str | None
         fields=["name", "student_group", "course", "instructor", "instructor_name", "schedule_date", "from_time", "to_time", "room"],
         order_by="from_time asc",
     )
+    schedule_names = [s["name"] for s in schedules]
+    schedule_groups = list({s["student_group"] for s in schedules if s.get("student_group")})
+    marked_schedules = set()
+    marked_groups = set()
+    if schedule_names:
+        marked_schedules = set(
+            frappe.get_all(
+                "Student Attendance",
+                filters={"course_schedule": ["in", schedule_names], "docstatus": ["<", 2]},
+                pluck="course_schedule",
+                order_by="creation desc",
+            )
+        )
+    if schedule_groups:
+        marked_groups = set(
+            frappe.get_all(
+                "Student Attendance",
+                filters={
+                    "student_group": ["in", schedule_groups],
+                    "date": target_date,
+                    "course_schedule": ["in", ["", None]],
+                    "docstatus": ["<", 2],
+                },
+                pluck="student_group",
+                order_by="creation desc",
+            )
+        )
+
     for s in schedules:
         s["course_name"] = frappe.db.get_value("Course", s["course"], "course_name") or s["course"]
         s["room_name"] = frappe.db.get_value("Room", s["room"], "room_name") or s["room"]
         s["from_time"] = str(s["from_time"])[:5]
         s["to_time"] = str(s["to_time"])[:5]
+        s["attendance_marked"] = (s["name"] in marked_schedules) or (s["student_group"] in marked_groups)
 
     is_frozen, freeze_date = _is_date_frozen(target_date)
 

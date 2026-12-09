@@ -21,7 +21,7 @@
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { useAuthStore } from '@/stores/auth'
 import { portalCall } from '@/lib/api'
 import TimetableCalendar from '@/components/TimetableCalendar.vue'
@@ -69,5 +69,18 @@ function goToday() {
   load()
 }
 
-onMounted(load)
+function handleVisibilityChange() {
+  if (document.visibilityState === 'visible') {
+    load()
+  }
+}
+
+onMounted(() => {
+  load()
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
+})
 </script>

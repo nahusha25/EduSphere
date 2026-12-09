@@ -249,10 +249,19 @@ def get_student_overview():
             fields=["name", "course", "instructor_name", "room", "from_time", "to_time"],
             order_by="from_time asc",
         )
+        today_att_rows = frappe.get_all(
+            "Student Attendance",
+            filters={"student": student_id, "date": today_str, "docstatus": 1},
+            fields=["course_schedule", "status"],
+            order_by="creation desc",
+        )
+        sched_att_map = {r.course_schedule: r.status for r in today_att_rows if r.course_schedule}
+        section_att_status = next((r.status for r in today_att_rows if not r.course_schedule), "")
         for c in today_classes:
             c["course_name"] = frappe.db.get_value("Course", c["course"], "course_name") or c["course"]
             c["room"] = frappe.db.get_value("Room", c["room"], "room_name") or c["room"]
             c["is_lab"] = "LAB" in (c.get("room") or "").upper()
+            c["attendance_status"] = sched_att_map.get(c["name"]) or section_att_status
 
     # Announcements & Upcoming Exam Alerts
     announcements = []

@@ -204,6 +204,55 @@ def get_timetable(
 
     course_cache = {}
     room_cache = {}
+
+    marked_schedules = set()
+    marked_group_dates = set()
+    student_schedule_att = {}
+    student_group_date_att = {}
+
+    if raw_schedules:
+        sched_names = [s.name for s in raw_schedules]
+        sched_groups = list({s.student_group for s in raw_schedules if s.student_group})
+        if role == "teacher":
+            marked_schedules = set(
+                frappe.get_all(
+                    "Student Attendance",
+                    filters={"course_schedule": ["in", sched_names], "docstatus": ["<", 2]},
+                    pluck="course_schedule",
+                    order_by="creation desc",
+                )
+            )
+            if sched_groups:
+                for row in frappe.get_all(
+                    "Student Attendance",
+                    filters={
+                        "student_group": ["in", sched_groups],
+                        "date": ["between", [w_start, w_end]],
+                        "course_schedule": ["in", ["", None]],
+                        "docstatus": ["<", 2],
+                    },
+                    fields=["student_group", "date"],
+                    order_by="creation desc",
+                ):
+                    marked_group_dates.add((row.student_group, str(row.date)))
+        elif role == "student":
+            student_id = ctx.get("profile_id")
+            if student_id:
+                for row in frappe.get_all(
+                    "Student Attendance",
+                    filters={
+                        "student": student_id,
+                        "date": ["between", [w_start, w_end]],
+                        "docstatus": 1,
+                    },
+                    fields=["course_schedule", "student_group", "date", "status"],
+                    order_by="creation desc",
+                ):
+                    if row.course_schedule:
+                        student_schedule_att.setdefault(row.course_schedule, row.status)
+                    else:
+                        student_group_date_att.setdefault((row.student_group, str(row.date)), row.status)
+
     schedules = []
     for s in raw_schedules:
         if s.course not in course_cache:
@@ -213,6 +262,15 @@ def get_timetable(
 
         r_name = room_cache.get(s.room, "")
         c_full = course_cache[s.course]
+        sched_date_str = str(s.schedule_date)
+        att_marked = False
+        att_status = ""
+        if role == "teacher":
+            att_marked = (s.name in marked_schedules) or ((s.student_group, sched_date_str) in marked_group_dates)
+        elif role == "student":
+            att_status = student_schedule_att.get(s.name) or student_group_date_att.get((s.student_group, sched_date_str), "")
+            att_marked = bool(att_status)
+
         schedules.append(
             {
                 "name": s.name,
@@ -225,9 +283,11 @@ def get_timetable(
                 "room": s.room,
                 "room_name": r_name,
                 "is_lab": "LAB" in r_name.upper(),
-                "schedule_date": str(s.schedule_date),
+                "schedule_date": sched_date_str,
                 "from_time": _fmt_time(s.from_time),
                 "to_time": _fmt_time(s.to_time),
+                "attendance_marked": att_marked,
+                "attendance_status": att_status,
             }
         )
 

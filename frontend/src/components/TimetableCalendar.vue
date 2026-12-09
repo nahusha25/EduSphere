@@ -160,13 +160,26 @@
                     <span class="truncate">{{ role === 'teacher' ? item.student_group : item.instructor_name }}</span>
                     <span class="font-semibold text-gray-700 shrink-0 ml-1">{{ item.room_name }}</span>
                   </div>
+                  <div v-if="role === 'student' && item.attendance_status" class="pt-0.5">
+                    <span
+                      class="inline-block rounded px-1.5 py-0.5 text-[10px] font-semibold"
+                      :class="attendanceBadgeClass(item.attendance_status)"
+                    >
+                      {{ item.attendance_status }}
+                    </span>
+                  </div>
                   <button
                     v-if="role === 'teacher'"
                     type="button"
                     @click.stop="$emit('mark-attendance', item)"
-                    class="w-full mt-1 rounded bg-[#714B67] hover:bg-[#5D3D55] py-1 text-[11px] font-semibold text-white transition"
+                    class="w-full mt-1 rounded py-1 text-[11px] font-semibold transition"
+                    :class="
+                      item.attendance_marked
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-100'
+                        : 'bg-[#714B67] hover:bg-[#5D3D55] text-white'
+                    "
                   >
-                    Mark Attendance
+                    {{ item.attendance_marked ? '✓ Marked' : 'Mark Attendance' }}
                   </button>
                 </div>
               </div>
@@ -232,10 +245,22 @@
             <button
               type="button"
               @click.stop="$emit('mark-attendance', item)"
-              class="odoo-btn-primary"
+              :class="
+                item.attendance_marked
+                  ? 'rounded-md border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition'
+                  : 'odoo-btn-primary'
+              "
             >
-              Mark Attendance
+              {{ item.attendance_marked ? '✓ Marked' : 'Mark Attendance' }}
             </button>
+          </div>
+          <div v-else-if="role === 'student' && item.entry_type === 'class' && item.attendance_status">
+            <span
+              class="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold"
+              :class="attendanceBadgeClass(item.attendance_status)"
+            >
+              {{ item.attendance_status }}
+            </span>
           </div>
         </div>
       </div>
@@ -258,6 +283,12 @@ const props = defineProps({
 defineEmits(['prev-week', 'today', 'next-week', 'mark-attendance', 'create-slot', 'edit-slot'])
 
 const viewMode = ref('week')
+
+function attendanceBadgeClass(status) {
+  if (status === 'Present') return 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+  if (status === 'Absent') return 'bg-rose-50 text-rose-700 border border-rose-200'
+  return 'bg-amber-50 text-amber-700 border border-amber-200'
+}
 const selectedDay = ref(props.weekStart)
 
 watch(

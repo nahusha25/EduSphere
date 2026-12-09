@@ -15,7 +15,7 @@
         >
           <Loader2 v-if="submitting" class="h-3.5 w-3.5 animate-spin" />
           <Save v-else class="h-3.5 w-3.5" />
-          {{ submitting ? 'Submitting...' : 'Submit Attendance' }}
+          {{ submitting ? 'Submitting...' : rosterData.already_submitted ? 'Update Attendance' : 'Submit Attendance' }}
         </button>
       </template>
 
@@ -48,7 +48,7 @@
         <select v-model="selectedSchedule" @change="loadRoster" class="odoo-input">
           <option value="">Section-level Attendance (Full Day)</option>
           <option v-for="cs in filteredSchedules" :key="cs.name" :value="cs.name">
-            {{ cs.from_time }}–{{ cs.to_time }} · {{ cs.course_name }} ({{ cs.student_group }})
+            {{ cs.from_time }}–{{ cs.to_time }} · {{ cs.course_name }} ({{ cs.student_group }}){{ cs.attendance_marked ? ' · Marked' : '' }}
           </option>
         </select>
       </div>
@@ -109,6 +109,12 @@
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
+          <span
+            v-if="rosterData.already_submitted"
+            class="rounded-full bg-emerald-100 border border-emerald-300 px-2.5 py-1 text-xs font-semibold text-emerald-800"
+          >
+            ✓ Marked
+          </span>
           <span class="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-1 text-xs font-semibold text-emerald-700">
             Present: {{ counts.Present }}
           </span>
@@ -126,7 +132,7 @@
           >
             <Loader2 v-if="submitting" class="h-3.5 w-3.5 animate-spin" />
             <Save v-else class="h-3.5 w-3.5" />
-            {{ submitting ? 'Submitting...' : 'Submit Attendance' }}
+            {{ submitting ? 'Submitting...' : rosterData.already_submitted ? 'Update Attendance' : 'Submit Attendance' }}
           </button>
         </div>
       </div>
@@ -321,8 +327,8 @@ async function submitAttendance() {
       course_schedule: selectedSchedule.value || undefined,
       entries,
     })
-    successMsg.value = `Attendance saved for ${res.student_group} on ${res.date}: ${res.present} Present, ${res.absent} Absent, ${res.leave} Leave.`
-    await loadRoster()
+    successMsg.value = `Attendance marked for ${res.student_group} on ${res.date}: ${res.present} Present, ${res.absent} Absent, ${res.leave} Leave.`
+    await Promise.all([loadOptions(), loadRoster()])
   } catch (err) {
     error.value = err.message || 'Failed to submit attendance'
   } finally {

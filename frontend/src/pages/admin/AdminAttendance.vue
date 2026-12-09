@@ -141,7 +141,7 @@
                 </td>
                 <td class="px-4 py-3 text-right">
                   <a
-                    :href="`/app/student-attendance/${row.attendance_name}`"
+                    :href="`/desk/student-attendance/${row.attendance_name}`"
                     target="_blank"
                     class="inline-flex items-center gap-1 text-xs font-semibold text-indigo-600 hover:underline"
                   >
@@ -285,7 +285,7 @@
                 </td>
                 <td class="text-right">
                   <a
-                    :href="`/app/student/${d.student}`"
+                    :href="`/desk/student/${d.student}`"
                     target="_blank"
                     class="text-xs font-semibold text-[#714B67] hover:underline"
                   >
@@ -383,7 +383,7 @@
                     </button>
                   </template>
                   <a
-                    :href="`/app/student-leave-application/${req.name}`"
+                    :href="`/desk/student-leave-application/${req.name}`"
                     target="_blank"
                     class="text-xs font-semibold text-indigo-600 hover:underline"
                   >

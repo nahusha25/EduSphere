@@ -308,7 +308,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { portalCall } from '@/lib/api'
 import OdooControlPanel from '@/components/odoo/OdooControlPanel.vue'
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Plus, X } from 'lucide-vue-next'
@@ -328,7 +328,7 @@ const busyLeave = ref('')
 const error = ref('')
 const feedback = ref('')
 
-const todayStr = now.toISOString().slice(0, 10)
+const todayStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
 const form = ref({
   from_date: todayStr,
   to_date: todayStr,
@@ -449,8 +449,20 @@ async function withdrawLeave(lv) {
   }
 }
 
+function handleVisibilityChange() {
+  if (document.visibilityState === 'visible') {
+    loadSummary()
+    loadLeaves()
+  }
+}
+
 onMounted(() => {
   loadSummary()
   loadLeaves()
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
 })
 </script>
