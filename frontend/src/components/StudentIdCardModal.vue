@@ -45,7 +45,17 @@
 
           <!-- Profile Row -->
           <div class="p-5 flex items-center gap-4">
-            <div class="h-20 w-20 rounded-xl bg-slate-900 text-white flex items-center justify-center text-2xl font-bold shrink-0 border-2 border-indigo-200">
+            <img
+              v-if="card.image && !imgError"
+              :src="resolveFileUrl(card.image)"
+              :alt="card.student_name || 'Student'"
+              @error="imgError = true"
+              class="h-20 w-20 rounded-xl object-cover shrink-0 border-2 border-indigo-200 bg-slate-100"
+            />
+            <div
+              v-else
+              class="h-20 w-20 rounded-xl bg-slate-900 text-white flex items-center justify-center text-2xl font-bold shrink-0 border-2 border-indigo-200"
+            >
               {{ initials }}
             </div>
             <div class="min-w-0">
@@ -93,13 +103,22 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { GraduationCap, Printer } from 'lucide-vue-next'
+import { resolveFileUrl } from '@/lib/api'
 
 const props = defineProps({
   card: { type: Object, default: null },
 })
 defineEmits(['close'])
+
+const imgError = ref(false)
+watch(
+  () => props.card?.image,
+  () => {
+    imgError.value = false
+  }
+)
 
 const initials = computed(() => {
   const parts = (props.card?.student_name || 'ST').trim().split(/\s+/)

@@ -194,13 +194,22 @@ has_permission = {
 # ---------------
 # Hook on document methods and events
 
-# doc_events = {
-# 	"*": {
-# 		"on_update": "method",
-# 		"on_cancel": "method",
-# 		"on_trash": "method"
-# 	}
-# }
+doc_events = {
+    "Student": {
+        "after_insert": "education.education.portal_sync.sync_student_to_user",
+        "on_update": "education.education.portal_sync.sync_student_to_user",
+    },
+    "Instructor": {
+        "after_insert": "education.education.portal_sync.sync_instructor_to_linked",
+        "on_update": "education.education.portal_sync.sync_instructor_to_linked",
+    },
+    "Employee": {
+        "on_update": "education.education.portal_sync.sync_employee_to_instructor",
+    },
+    "User": {
+        "on_update": "education.education.portal_sync.sync_user_to_profiles",
+    },
+}
 
 # Scheduled Tasks
 # ---------------

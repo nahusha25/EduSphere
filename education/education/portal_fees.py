@@ -748,11 +748,15 @@ def get_student_id_card(student_id: str | None = None):
     student = frappe.db.get_value(
         "Student",
         target_id,
-        ["name", "student_name", "student_email_id", "student_mobile_number", "joining_date"],
+        ["name", "student_name", "student_email_id", "student_mobile_number", "joining_date", "image", "user"],
         as_dict=True,
     )
     if not student:
         frappe.throw(_("Student not found"))
+
+    user_image = ""
+    if not student.image and (student.user or student.student_email_id):
+        user_image = frappe.db.get_value("User", student.user or student.student_email_id, "user_image") or ""
 
     st_info = _get_student_program_section_map().get(target_id, {})
     edu = frappe.get_single("Education Settings")
@@ -765,6 +769,7 @@ def get_student_id_card(student_id: str | None = None):
         "student_name": student.student_name,
         "email": student.student_email_id or "",
         "mobile": student.student_mobile_number or "",
+        "image": student.image or user_image or "",
         "program": st_info.get("program", ""),
         "section": st_info.get("section", ""),
         "roll_number": st_info.get("roll_number") or "—",

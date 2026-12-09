@@ -2,14 +2,29 @@
   <div class="max-w-6xl mx-auto flex flex-col gap-5">
     <!-- Odoo Clean White Header Strip -->
     <div class="odoo-card px-5 py-4 flex flex-wrap items-center justify-between gap-4">
-      <div>
-        <div class="flex items-center gap-2 text-xs font-medium text-[#714B67]">
-          <span class="h-2 w-2 rounded-full bg-[#017E84]" />
-          <span>{{ data.profile?.program || 'Student' }} · {{ data.profile?.section || '' }} · Academic Year 2026–27</span>
+      <div class="flex items-center gap-3.5">
+        <img
+          v-if="profileImage && !avatarError"
+          :src="profileImage"
+          :alt="data.profile?.full_name || 'Student'"
+          @error="avatarError = true"
+          class="h-12 w-12 rounded-xl object-cover border border-[#DEE2E6] shrink-0 bg-slate-100"
+        />
+        <div
+          v-else
+          class="h-12 w-12 rounded-xl bg-[#714B67] text-white font-bold text-base flex items-center justify-center shrink-0"
+        >
+          {{ authorInitials(data.profile?.full_name || auth.user?.full_name || 'ST') }}
         </div>
-        <h2 class="mt-1 text-xl font-bold tracking-tight text-gray-900">
-          Welcome, {{ data.profile?.full_name || 'Student' }}
-        </h2>
+        <div>
+          <div class="flex items-center gap-2 text-xs font-medium text-[#714B67]">
+            <span class="h-2 w-2 rounded-full bg-[#017E84]" />
+            <span>{{ data.profile?.program || 'Student' }} · {{ data.profile?.section || '' }} · Academic Year 2026–27</span>
+          </div>
+          <h2 class="mt-1 text-xl font-bold tracking-tight text-gray-900">
+            Welcome, {{ data.profile?.full_name || 'Student' }}
+          </h2>
+        </div>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <button type="button" @click="openIdCard" class="odoo-btn-secondary">
@@ -199,15 +214,22 @@
 </template>
 
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue'
-import { portalCall } from '@/lib/api'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { portalCall, resolveFileUrl } from '@/lib/api'
+import { useAuthStore } from '@/stores/auth'
 import StudentIdCardModal from '@/components/StudentIdCardModal.vue'
 import { UserCheck, GraduationCap, Banknote, CreditCard as IdCard, Printer, Bell, MessageSquare } from 'lucide-vue-next'
 
+const auth = useAuthStore()
 const data = ref({})
 const notices = ref([])
 const idCard = ref(null)
 const error = ref('')
+const avatarError = ref(false)
+const profileImage = computed(() => resolveFileUrl(data.value?.profile?.image || auth.user?.image || ''))
+watch(profileImage, () => {
+  avatarError.value = false
+})
 const todayLabel = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })
 
 function formatCurrency(val) {
@@ -238,6 +260,9 @@ async function loadOverview() {
       portalCall('get_notices'),
     ])
     data.value = ov
+    if (ov?.profile) {
+      auth.user = ov.profile
+    }
     notices.value = nList || []
   } catch (err) {
     error.value = err.message || 'Failed to load student overview'

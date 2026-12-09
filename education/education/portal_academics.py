@@ -578,6 +578,7 @@ def get_academics_students(
             "date_of_birth",
             "joining_date",
             "enabled",
+            "image",
         ],
         order_by="student_name asc",
     )
@@ -680,6 +681,7 @@ def get_student_detail(student_id: str):
             "date_of_birth",
             "joining_date",
             "enabled",
+            "image",
         ],
         as_dict=True,
     )
@@ -998,7 +1000,7 @@ def get_academics_instructors():
     week_start, week_end = _current_week_bounds()
     instructors = frappe.get_all(
         "Instructor",
-        fields=["name", "instructor_name", "department", "employee", "status", "gender"],
+        fields=["name", "instructor_name", "department", "employee", "status", "gender", "image"],
         order_by="instructor_name asc",
     )
 

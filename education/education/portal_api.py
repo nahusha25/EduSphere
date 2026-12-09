@@ -11,11 +11,11 @@ TOKEN_TTL_SECONDS = 86400  # 24 hours
 
 
 def _build_user_payload(user_email: str) -> dict:
-    """Resolve strict 3-role identity (student | teacher | admin) and profile metadata."""
+    """Resolve strict 3-role identity (student | teacher | admin) and live profile metadata."""
     user_doc = frappe.db.get_value(
         "User",
         user_email,
-        ["name", "full_name", "enabled"],
+        ["name", "full_name", "enabled", "user_image"],
         as_dict=True,
     )
     if not user_doc or not user_doc.enabled:
@@ -30,53 +30,66 @@ def _build_user_payload(user_email: str) -> dict:
             return {
                 "role": "admin",
                 "user": user_doc.name,
+                "email": user_doc.name,
                 "full_name": user_doc.full_name or "Campus Administrator",
                 "profile_id": user_doc.name,
                 "program": "All Programs",
                 "section": "Campus Admin",
+                "image": user_doc.user_image or "",
             }
 
     if "Instructor" in roles:
-        instructor = frappe.db.get_value(
-            "Instructor",
-            {"instructor_name": user_doc.full_name},
-            ["name", "instructor_name", "department"],
-            as_dict=True,
-        )
+        instructor = None
+        emp = frappe.db.get_value("Employee", {"user_id": user_email}, "name", order_by="modified desc")
+        if emp:
+            instructor = frappe.db.get_value(
+                "Instructor",
+                {"employee": emp},
+                ["name", "instructor_name", "department", "image", "status"],
+                order_by="modified desc",
+                as_dict=True,
+            )
         if not instructor:
-            emp = frappe.db.get_value("Employee", {"user_id": user_email}, "name")
-            if emp:
-                instructor = frappe.db.get_value(
-                    "Instructor",
-                    {"employee": emp},
-                    ["name", "instructor_name", "department"],
-                    as_dict=True,
-                )
+            instructor = frappe.db.get_value(
+                "Instructor",
+                {"instructor_name": user_doc.full_name},
+                ["name", "instructor_name", "department", "image", "status"],
+                order_by="modified desc",
+                as_dict=True,
+            )
         if not instructor:
             frappe.throw(_("No Instructor profile linked to this account"), exc=frappe.PermissionError)
+        if instructor.status == "Left":
+            frappe.throw(_("Instructor account is inactive"), exc=frappe.AuthenticationError)
         return {
             "role": "teacher",
             "user": user_doc.name,
+            "email": user_doc.name,
             "full_name": instructor.instructor_name,
             "profile_id": instructor.name,
             "program": instructor.department or "Faculty",
             "section": "Faculty",
+            "image": instructor.image or user_doc.user_image or "",
         }
 
     if "Student" in roles:
         student = frappe.db.get_value(
             "Student",
             {"user": user_email},
-            ["name", "student_name"],
+            ["name", "student_name", "image", "student_email_id", "student_mobile_number", "gender", "date_of_birth", "enabled"],
+            order_by="modified desc",
             as_dict=True,
         ) or frappe.db.get_value(
             "Student",
             {"student_email_id": user_email},
-            ["name", "student_name"],
+            ["name", "student_name", "image", "student_email_id", "student_mobile_number", "gender", "date_of_birth", "enabled"],
+            order_by="modified desc",
             as_dict=True,
         )
         if not student:
             frappe.throw(_("No Student profile linked to this account"), exc=frappe.PermissionError)
+        if not student.enabled:
+            frappe.throw(_("Student account is disabled"), exc=frappe.AuthenticationError)
 
         enrollment = frappe.db.get_value(
             "Program Enrollment",
@@ -89,14 +102,20 @@ def _build_user_payload(user_email: str) -> dict:
             "Student Group Student",
             {"student": student.name, "active": 1, "parenttype": "Student Group"},
             "parent",
+            order_by="creation desc",
         )
         return {
             "role": "student",
             "user": user_doc.name,
+            "email": student.student_email_id or user_doc.name,
             "full_name": student.student_name,
             "profile_id": student.name,
             "program": enrollment.program if enrollment else "",
             "section": section or "",
+            "image": student.image or user_doc.user_image or "",
+            "mobile": student.student_mobile_number or "",
+            "gender": student.gender or "",
+            "date_of_birth": str(student.date_of_birth or ""),
         }
 
     frappe.throw(_("Account does not have an Education Portal role"), exc=frappe.PermissionError)
@@ -115,7 +134,12 @@ def _get_token_payload() -> dict:
 
     if isinstance(raw, bytes):
         raw = raw.decode("utf-8")
-    return json.loads(raw) if isinstance(raw, str) else raw
+    cached = json.loads(raw) if isinstance(raw, str) else raw
+    user_email = cached.get("user")
+    if not user_email:
+        frappe.throw(_("Session expired or invalid token"), exc=frappe.AuthenticationError)
+
+    return _build_user_payload(user_email)
 
 
 def _require_role(expected_role: str) -> dict:
@@ -173,6 +197,40 @@ def logout():
 def me():
     """Return the authenticated user's role and profile context from X-Edu-Token."""
     return _get_token_payload()
+
+
+@frappe.whitelist(allow_guest=True)
+def get_profile_image(token: str = "", file_url: str = ""):
+    """Serve a private profile image for an authenticated X-Edu-Token portal session."""
+    import os
+
+    tok = (token or frappe.get_request_header("X-Edu-Token") or "").strip()
+    if not tok:
+        frappe.throw(_("Missing token"), exc=frappe.AuthenticationError)
+
+    raw = frappe.cache().get_value(f"{TOKEN_PREFIX}{frappe.local.site}:{tok}", shared=True)
+    if not raw:
+        raw = frappe.cache().get_value(f"{TOKEN_PREFIX}{tok}")
+    if not raw:
+        frappe.throw(_("Session expired or invalid token"), exc=frappe.AuthenticationError)
+
+    url = (file_url or "").strip()
+    if not url.startswith("/private/files/"):
+        frappe.throw(_("Invalid file path"), exc=frappe.PermissionError)
+
+    private_dir = os.path.realpath(frappe.get_site_path("private", "files"))
+    rel_name = url[len("/private/files/"):]
+    target_path = os.path.realpath(os.path.join(private_dir, rel_name))
+    if not target_path.startswith(private_dir + os.sep) or not os.path.isfile(target_path):
+        frappe.throw(_("File not found"), exc=frappe.DoesNotExistError)
+
+    with open(target_path, "rb") as f:
+        content = f.read()
+
+    frappe.local.response.filename = os.path.basename(target_path)
+    frappe.local.response.filecontent = content
+    frappe.local.response.type = "download"
+    frappe.local.response.display_content_as = "inline"
 
 
 @frappe.whitelist(allow_guest=True)

@@ -120,7 +120,17 @@
             @click="userMenuOpen = !userMenuOpen"
             class="flex items-center gap-2 rounded-md pl-1.5 pr-2 py-1 hover:bg-white/15 transition"
           >
-            <div class="h-7 w-7 rounded-md bg-[#017E84] border border-white/25 text-white text-xs font-bold flex items-center justify-center shrink-0">
+            <img
+              v-if="auth.user?.image && !avatarError"
+              :src="resolveFileUrl(auth.user.image)"
+              :alt="auth.user?.full_name || 'User'"
+              @error="avatarError = true"
+              class="h-7 w-7 rounded-md object-cover border border-white/25 shrink-0 bg-white/10"
+            />
+            <div
+              v-else
+              class="h-7 w-7 rounded-md bg-[#017E84] border border-white/25 text-white text-xs font-bold flex items-center justify-center shrink-0"
+            >
               {{ initials }}
             </div>
             <span class="hidden md:inline text-xs font-medium text-white max-w-[120px] truncate">
@@ -303,7 +313,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
-import { portalCall } from '@/lib/api'
+import { portalCall, resolveFileUrl } from '@/lib/api'
 import CommandPalette from '@/components/odoo/CommandPalette.vue'
 import StudentIdCardModal from '@/components/StudentIdCardModal.vue'
 import {
@@ -340,6 +350,14 @@ const userMenuOpen = ref(false)
 const userMenuRef = ref(null)
 const mobileMenuOpen = ref(false)
 const studentIdCard = ref(null)
+const avatarError = ref(false)
+
+watch(
+  () => auth.user?.image,
+  () => {
+    avatarError.value = false
+  }
+)
 
 function handleKeydown(e) {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
@@ -358,15 +376,23 @@ function handleClickOutside(e) {
   }
 }
 
+function handleVisibilityRefresh() {
+  if (document.visibilityState === 'visible' && auth.isAuthenticated) {
+    auth.fetchMe()
+  }
+}
+
 onMounted(() => {
   auth.fetchSchoolInfo()
   window.addEventListener('keydown', handleKeydown)
   document.addEventListener('click', handleClickOutside)
+  document.addEventListener('visibilitychange', handleVisibilityRefresh)
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeydown)
   document.removeEventListener('click', handleClickOutside)
+  document.removeEventListener('visibilitychange', handleVisibilityRefresh)
 })
 
 watch(appLauncherOpen, async (open) => {

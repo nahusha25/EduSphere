@@ -2,17 +2,32 @@
   <div class="max-w-6xl mx-auto flex flex-col gap-5">
     <!-- Odoo Clean White Header Strip -->
     <div class="odoo-card px-5 py-4 flex flex-wrap items-center justify-between gap-4">
-      <div>
-        <div class="flex items-center gap-2 text-xs font-medium text-[#714B67]">
-          <span class="h-2 w-2 rounded-full bg-[#017E84]" />
-          <span>{{ data.profile?.program || 'Faculty' }} · Fall 2026</span>
+      <div class="flex items-center gap-3.5">
+        <img
+          v-if="profileImage && !avatarError"
+          :src="profileImage"
+          :alt="data.profile?.full_name || 'Instructor'"
+          @error="avatarError = true"
+          class="h-12 w-12 rounded-xl object-cover border border-[#DEE2E6] shrink-0 bg-slate-100"
+        />
+        <div
+          v-else
+          class="h-12 w-12 rounded-xl bg-[#017E84] text-white font-bold text-base flex items-center justify-center shrink-0"
+        >
+          {{ authorInitials(data.profile?.full_name || auth.user?.full_name || 'FC') }}
         </div>
-        <h2 class="mt-1 text-xl font-bold tracking-tight text-gray-900">
-          Welcome, {{ data.profile?.full_name || 'Instructor' }}
-        </h2>
-        <p class="text-xs text-gray-500 mt-0.5 tabular-nums">
-          {{ data.today_classes?.length ?? 0 }} class(es) today · {{ data.assigned_sections?.length ?? 0 }} assigned section(s)
-        </p>
+        <div>
+          <div class="flex items-center gap-2 text-xs font-medium text-[#714B67]">
+            <span class="h-2 w-2 rounded-full bg-[#017E84]" />
+            <span>{{ data.profile?.program || 'Faculty' }} · Fall 2026</span>
+          </div>
+          <h2 class="mt-1 text-xl font-bold tracking-tight text-gray-900">
+            Welcome, {{ data.profile?.full_name || 'Instructor' }}
+          </h2>
+          <p class="text-xs text-gray-500 mt-0.5 tabular-nums">
+            {{ data.today_classes?.length ?? 0 }} class(es) today · {{ data.assigned_sections?.length ?? 0 }} assigned section(s)
+          </p>
+        </div>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <router-link to="/teacher/attendance" class="odoo-btn-primary">
@@ -246,17 +261,24 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
-import { portalCall } from '@/lib/api'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
+import { portalCall, resolveFileUrl } from '@/lib/api'
+import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
 import { Calendar, ClipboardCheck, FileText, GraduationCap, MessageSquare, X } from 'lucide-vue-next'
 
+const auth = useAuthStore()
 const toast = useToastStore()
 const data = ref({})
 const notices = ref([])
 const showNoticeModal = ref(false)
 const noticeForm = reactive({ title: '', audience: 'Students', priority: 'Normal', content: '' })
 const error = ref('')
+const avatarError = ref(false)
+const profileImage = computed(() => resolveFileUrl(data.value?.profile?.image || auth.user?.image || ''))
+watch(profileImage, () => {
+  avatarError.value = false
+})
 const todayLabel = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })
 
 function authorInitials(name) {
@@ -283,16 +305,34 @@ async function postNotice() {
   }
 }
 
-onMounted(async () => {
+async function loadOverview() {
   try {
     const [ov, nList] = await Promise.all([
       portalCall('get_teacher_overview'),
       portalCall('get_notices'),
     ])
     data.value = ov
+    if (ov?.profile) {
+      auth.user = ov.profile
+    }
     notices.value = nList || []
   } catch (err) {
     error.value = err.message || 'Failed to load teacher overview'
   }
+}
+
+function handleVisibilityChange() {
+  if (document.visibilityState === 'visible') {
+    loadOverview()
+  }
+}
+
+onMounted(() => {
+  loadOverview()
+  document.addEventListener('visibilitychange', handleVisibilityChange)
+})
+
+onUnmounted(() => {
+  document.removeEventListener('visibilitychange', handleVisibilityChange)
 })
 </script>

@@ -16,6 +16,16 @@ export function clearToken() {
   localStorage.removeItem(TOKEN_KEY)
 }
 
+export function resolveFileUrl(url) {
+  if (!url) return ''
+  if (url.startsWith('/private/files/')) {
+    const token = getToken()
+    if (!token) return url
+    return `/api/method/education.education.portal_api.get_profile_image?token=${encodeURIComponent(token)}&file_url=${encodeURIComponent(url)}`
+  }
+  return url
+}
+
 /**
  * Call a whitelisted portal_api method using X-Edu-Token and credentials: 'omit'
  * so Frappe Desk (/desk) sid cookies remain completely untouched.
