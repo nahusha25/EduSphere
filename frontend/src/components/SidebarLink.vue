@@ -1,7 +1,7 @@
 <template>
   <button
-    class="flex h-7 cursor-pointer items-center rounded text-gray-800 duration-300 ease-in-out focus:outline-none focus:transition-none focus-visible:rounded focus-visible:ring-2 focus-visible:ring-gray-400"
-    :class="isActive ? 'bg-white shadow-sm' : 'hover:bg-gray-100'"
+    class="flex h-9 cursor-pointer items-center rounded-lg text-slate-700 duration-200 ease-in-out focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+    :class="isActive ? 'bg-white shadow-sm text-slate-900 font-semibold ring-1 ring-slate-200/70' : 'hover:bg-slate-200/60 hover:text-slate-900'"
     @click="handleClick"
   >
     <div

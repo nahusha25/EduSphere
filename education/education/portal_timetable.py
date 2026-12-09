@@ -1,0 +1,458 @@
+import frappe
+from frappe import _
+from frappe.utils import add_days, getdate, nowdate
+
+
+def _fmt_time(t) -> str:
+    s = str(t or "")
+    parts = s.split(":")
+    if len(parts) >= 2:
+        return f"{parts[0].zfill(2)}:{parts[1].zfill(2)}"
+    return s
+
+
+def _to_minutes(t) -> int:
+    s = str(t or "00:00:00")
+    parts = s.split(":")
+    h = int(parts[0]) if len(parts) > 0 and parts[0].isdigit() else 0
+    m = int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else 0
+    return h * 60 + m
+
+
+def _normalize_time(t: str) -> str:
+    s = (t or "").strip()
+    if len(s) == 5:
+        return f"{s}:00"
+    return s
+
+
+def _week_bounds(week_start: str | None = None):
+    base = getdate(week_start) if week_start else getdate(nowdate())
+    monday = add_days(base, -base.weekday())
+    sunday = add_days(monday, 6)
+    return str(monday), str(sunday)
+
+
+def _find_conflicts(
+    schedule_date: str,
+    from_time: str,
+    to_time: str,
+    student_group: str,
+    instructor: str,
+    room: str,
+    exclude_name: str | None = None,
+) -> list[str]:
+    conflicts = []
+    req_start = _to_minutes(from_time)
+    req_end = _to_minutes(to_time)
+    if req_start >= req_end:
+        return [_("To Time must be after From Time.")]
+
+    day_schedules = frappe.get_all(
+        "Course Schedule",
+        filters={"schedule_date": schedule_date},
+        fields=[
+            "name",
+            "student_group",
+            "course",
+            "instructor",
+            "instructor_name",
+            "room",
+            "from_time",
+            "to_time",
+        ],
+    )
+
+    room_name_cache = {}
+
+    def get_room_name(r_id):
+        if not r_id:
+            return ""
+        if r_id not in room_name_cache:
+            room_name_cache[r_id] = frappe.db.get_value("Room", r_id, "room_name") or r_id
+        return room_name_cache[r_id]
+
+    for cs in day_schedules:
+        if exclude_name and cs.name == exclude_name:
+            continue
+        cs_start = _to_minutes(cs.from_time)
+        cs_end = _to_minutes(cs.to_time)
+        if not (req_start < cs_end and req_end > cs_start):
+            continue
+
+        ft = _fmt_time(cs.from_time)
+        tt = _fmt_time(cs.to_time)
+        c_name = frappe.db.get_value("Course", cs.course, "course_name") or cs.course
+
+        if room and cs.room == room:
+            r_label = get_room_name(room)
+            conflicts.append(
+                _("Room conflict: {0} is already booked by {1} ({2}, {3}–{4})").format(
+                    r_label, cs.student_group, c_name, ft, tt
+                )
+            )
+
+        if instructor and cs.instructor == instructor:
+            inst_label = (
+                cs.instructor_name
+                or frappe.db.get_value("Instructor", instructor, "instructor_name")
+                or instructor
+            )
+            conflicts.append(
+                _("Instructor conflict: {0} is already teaching {1} to {2} at {3}–{4}").format(
+                    inst_label, c_name, cs.student_group, ft, tt
+                )
+            )
+
+        if student_group and cs.student_group == student_group:
+            inst_label = cs.instructor_name or cs.instructor
+            conflicts.append(
+                _("Section conflict: {0} already has {1} with {2} at {3}–{4}").format(
+                    student_group, c_name, inst_label, ft, tt
+                )
+            )
+
+    # Check overlapping Assessment Plan (Exams) for the student group
+    if student_group:
+        exams = frappe.get_all(
+            "Assessment Plan",
+            filters={
+                "student_group": student_group,
+                "schedule_date": schedule_date,
+                "docstatus": 1,
+            },
+            fields=["name", "assessment_name", "from_time", "to_time"],
+        )
+        for ex in exams:
+            ex_start = _to_minutes(ex.from_time)
+            ex_end = _to_minutes(ex.to_time)
+            if req_start < ex_end and req_end > ex_start:
+                conflicts.append(
+                    _("Exam conflict: {0} has '{1}' scheduled at {2}–{3}").format(
+                        student_group,
+                        ex.assessment_name,
+                        _fmt_time(ex.from_time),
+                        _fmt_time(ex.to_time),
+                    )
+                )
+
+    return conflicts
+
+
+@frappe.whitelist(allow_guest=True)
+def get_timetable(
+    week_start: str | None = None,
+    student_group: str | None = None,
+    instructor: str | None = None,
+    room: str | None = None,
+):
+    """Fetch weekly Course Schedules and Assessment Plans scoped by caller role."""
+    from education.education.portal_api import _get_token_payload
+
+    ctx = _get_token_payload()
+    role = ctx.get("role")
+    w_start, w_end = _week_bounds(week_start)
+
+    cs_filters = {"schedule_date": ["between", [w_start, w_end]]}
+    ex_filters = {"schedule_date": ["between", [w_start, w_end]], "docstatus": 1}
+
+    if role == "student":
+        sec = ctx.get("section")
+        if not sec:
+            return {"week_start": w_start, "week_end": w_end, "role": role, "schedules": [], "exams": []}
+        cs_filters["student_group"] = sec
+        ex_filters["student_group"] = sec
+    elif role == "teacher":
+        inst_id = ctx.get("profile_id")
+        cs_filters["instructor"] = inst_id
+        sg_names = frappe.get_all(
+            "Student Group Instructor",
+            filters={"instructor": inst_id, "parenttype": "Student Group"},
+            pluck="parent",
+        )
+        if sg_names:
+            ex_filters["student_group"] = ["in", sg_names]
+        else:
+            ex_filters["student_group"] = "__none__"
+    elif role == "admin":
+        if student_group and student_group != "All":
+            cs_filters["student_group"] = student_group
+            ex_filters["student_group"] = student_group
+        if instructor and instructor != "All":
+            cs_filters["instructor"] = instructor
+        if room and room != "All":
+            cs_filters["room"] = room
+    else:
+        frappe.throw(_("Unauthorized role"), exc=frappe.PermissionError)
+
+    raw_schedules = frappe.get_all(
+        "Course Schedule",
+        filters=cs_filters,
+        fields=[
+            "name",
+            "student_group",
+            "course",
+            "instructor",
+            "instructor_name",
+            "room",
+            "schedule_date",
+            "from_time",
+            "to_time",
+        ],
+        order_by="schedule_date asc, from_time asc",
+    )
+
+    course_cache = {}
+    room_cache = {}
+    schedules = []
+    for s in raw_schedules:
+        if s.course not in course_cache:
+            course_cache[s.course] = frappe.db.get_value("Course", s.course, "course_name") or s.course
+        if s.room and s.room not in room_cache:
+            room_cache[s.room] = frappe.db.get_value("Room", s.room, "room_name") or s.room
+
+        r_name = room_cache.get(s.room, "")
+        c_full = course_cache[s.course]
+        schedules.append(
+            {
+                "name": s.name,
+                "entry_type": "class",
+                "student_group": s.student_group,
+                "course": s.course,
+                "course_name": c_full,
+                "instructor": s.instructor,
+                "instructor_name": s.instructor_name or s.instructor,
+                "room": s.room,
+                "room_name": r_name,
+                "is_lab": "LAB" in r_name.upper(),
+                "schedule_date": str(s.schedule_date),
+                "from_time": _fmt_time(s.from_time),
+                "to_time": _fmt_time(s.to_time),
+            }
+        )
+
+    raw_exams = frappe.get_all(
+        "Assessment Plan",
+        filters=ex_filters,
+        fields=[
+            "name",
+            "assessment_name",
+            "student_group",
+            "course",
+            "room",
+            "examiner_name",
+            "schedule_date",
+            "from_time",
+            "to_time",
+            "maximum_assessment_score",
+        ],
+        order_by="schedule_date asc, from_time asc",
+    )
+    exams = []
+    for ex in raw_exams:
+        if ex.course not in course_cache:
+            course_cache[ex.course] = frappe.db.get_value("Course", ex.course, "course_name") or ex.course
+        if ex.room and ex.room not in room_cache:
+            room_cache[ex.room] = frappe.db.get_value("Room", ex.room, "room_name") or ex.room
+        exams.append(
+            {
+                "name": ex.name,
+                "entry_type": "exam",
+                "assessment_name": ex.assessment_name,
+                "student_group": ex.student_group,
+                "course": ex.course,
+                "course_name": course_cache[ex.course],
+                "room": ex.room or "",
+                "room_name": room_cache.get(ex.room, "") if ex.room else "",
+                "examiner_name": ex.examiner_name or "",
+                "schedule_date": str(ex.schedule_date),
+                "from_time": _fmt_time(ex.from_time) or "09:00",
+                "to_time": _fmt_time(ex.to_time) or "12:00",
+                "maximum_assessment_score": ex.maximum_assessment_score,
+            }
+        )
+
+    return {
+        "week_start": w_start,
+        "week_end": w_end,
+        "role": role,
+        "schedules": schedules,
+        "exams": exams,
+    }
+
+
+@frappe.whitelist(allow_guest=True)
+def get_timetable_options():
+    """Admin dropdown options for timetable filters & create/edit modal."""
+    from education.education.portal_api import _require_role
+
+    _require_role("admin")
+
+    sections = frappe.get_all(
+        "Student Group",
+        fields=["name", "student_group_name", "program"],
+        order_by="student_group_name asc",
+    )
+
+    courses_by_program = {}
+    for p in frappe.get_all("Program", pluck="name"):
+        p_doc = frappe.get_doc("Program", p)
+        courses_by_program[p] = [
+            {
+                "name": pc.course,
+                "course_name": frappe.db.get_value("Course", pc.course, "course_name") or pc.course,
+            }
+            for pc in p_doc.courses
+        ]
+
+    all_courses = frappe.get_all(
+        "Course", fields=["name", "course_name"], order_by="course_name asc"
+    )
+    instructors = frappe.get_all(
+        "Instructor", fields=["name", "instructor_name"], order_by="instructor_name asc"
+    )
+    rooms = frappe.get_all(
+        "Room",
+        fields=["name", "room_name", "room_number", "seating_capacity"],
+        order_by="room_name asc",
+    )
+    for r in rooms:
+        r["is_lab"] = "LAB" in (r.get("room_name") or "").upper()
+
+    return {
+        "sections": sections,
+        "courses_by_program": courses_by_program,
+        "all_courses": all_courses,
+        "instructors": instructors,
+        "rooms": rooms,
+    }
+
+
+@frappe.whitelist(allow_guest=True)
+def validate_timetable_slot(
+    schedule_date: str,
+    from_time: str,
+    to_time: str,
+    student_group: str = "",
+    instructor: str = "",
+    room: str = "",
+    exclude_name: str | None = None,
+):
+    """Live conflict check endpoint for Admin Timetable Modal."""
+    from education.education.portal_api import _require_role
+
+    _require_role("admin")
+    conflicts = _find_conflicts(
+        schedule_date=schedule_date,
+        from_time=_normalize_time(from_time),
+        to_time=_normalize_time(to_time),
+        student_group=student_group,
+        instructor=instructor,
+        room=room,
+        exclude_name=exclude_name,
+    )
+    return {"has_conflicts": bool(conflicts), "conflicts": conflicts}
+
+
+@frappe.whitelist(allow_guest=True)
+def save_course_schedule(
+    student_group: str,
+    course: str,
+    instructor: str,
+    room: str,
+    schedule_date: str,
+    from_time: str,
+    to_time: str,
+    schedule_id: str | None = None,
+):
+    """Create or update a Course Schedule with Room/Instructor/Section conflict checks."""
+    from education.education.portal_api import _require_role
+
+    ctx = _require_role("admin")
+    prev_user = frappe.session.user
+    frappe.set_user(ctx["user"])
+    try:
+        return _save_course_schedule_impl(
+            student_group, course, instructor, room, schedule_date, from_time, to_time, schedule_id
+        )
+    finally:
+        frappe.set_user(prev_user)
+
+
+def _save_course_schedule_impl(
+    student_group: str,
+    course: str,
+    instructor: str,
+    room: str,
+    schedule_date: str,
+    from_time: str,
+    to_time: str,
+    schedule_id: str | None = None,
+):
+    if not all([student_group, course, instructor, room, schedule_date, from_time, to_time]):
+        frappe.throw(_("All fields (Section, Course, Instructor, Room, Date, From Time, To Time) are required."))
+
+    norm_from = _normalize_time(from_time)
+    norm_to = _normalize_time(to_time)
+
+    conflicts = _find_conflicts(
+        schedule_date=schedule_date,
+        from_time=norm_from,
+        to_time=norm_to,
+        student_group=student_group,
+        instructor=instructor,
+        room=room,
+        exclude_name=schedule_id,
+    )
+    if conflicts:
+        frappe.throw(conflicts[0], exc=frappe.ValidationError)
+
+    try:
+        if schedule_id and frappe.db.exists("Course Schedule", schedule_id):
+            doc = frappe.get_doc("Course Schedule", schedule_id)
+            doc.student_group = student_group
+            doc.course = course
+            doc.instructor = instructor
+            doc.room = room
+            doc.schedule_date = schedule_date
+            doc.from_time = norm_from
+            doc.to_time = norm_to
+            doc.save(ignore_permissions=True)
+        else:
+            doc = frappe.get_doc(
+                {
+                    "doctype": "Course Schedule",
+                    "student_group": student_group,
+                    "course": course,
+                    "instructor": instructor,
+                    "room": room,
+                    "schedule_date": schedule_date,
+                    "from_time": norm_from,
+                    "to_time": norm_to,
+                }
+            )
+            doc.insert(ignore_permissions=True)
+        frappe.db.commit()
+    except Exception as e:
+        frappe.db.rollback()
+        frappe.throw(str(e), exc=frappe.ValidationError)
+
+    return {"name": doc.name, "title": doc.title}
+
+
+@frappe.whitelist(allow_guest=True)
+def delete_course_schedule(schedule_id: str):
+    """Delete a Course Schedule."""
+    from education.education.portal_api import _require_role
+
+    ctx = _require_role("admin")
+    if not frappe.db.exists("Course Schedule", schedule_id):
+        frappe.throw(_("Course Schedule '{0}' not found.").format(schedule_id))
+    prev_user = frappe.session.user
+    frappe.set_user(ctx["user"])
+    try:
+        frappe.delete_doc("Course Schedule", schedule_id, ignore_permissions=True)
+        frappe.db.commit()
+    finally:
+        frappe.set_user(prev_user)
+    return {"ok": True}

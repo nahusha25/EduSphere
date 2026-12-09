@@ -1,5 +1,7 @@
 import frappe
 
+no_cache = 1
+
 
 def get_context(context):
     abbr = frappe.db.get_single_value(
