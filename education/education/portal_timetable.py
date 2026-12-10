@@ -341,12 +341,22 @@ def get_timetable(
     }
 
 
+def _require_timetable_manager() -> dict:
+    from education.education.portal_api import _get_token_payload
+
+    ctx = _get_token_payload()
+    if ctx.get("role") not in ("admin", "teacher"):
+        frappe.throw(
+            _("Access denied: Admin or Teacher role required"),
+            exc=frappe.PermissionError,
+        )
+    return ctx
+
+
 @frappe.whitelist(allow_guest=True)
 def get_timetable_options():
-    """Admin dropdown options for timetable filters & create/edit modal."""
-    from education.education.portal_api import _require_role
-
-    _require_role("admin")
+    """Dropdown options for timetable filters & create/edit modal (Admin & Teacher)."""
+    ctx = _require_timetable_manager()
 
     sections = frappe.get_all(
         "Student Group",
@@ -368,9 +378,17 @@ def get_timetable_options():
     all_courses = frappe.get_all(
         "Course", fields=["name", "course_name"], order_by="course_name asc"
     )
-    instructors = frappe.get_all(
-        "Instructor", fields=["name", "instructor_name"], order_by="instructor_name asc"
-    )
+    if ctx.get("role") == "teacher":
+        instructors = frappe.get_all(
+            "Instructor",
+            filters={"name": ctx["profile_id"]},
+            fields=["name", "instructor_name"],
+            order_by="instructor_name asc",
+        )
+    else:
+        instructors = frappe.get_all(
+            "Instructor", fields=["name", "instructor_name"], order_by="instructor_name asc"
+        )
     rooms = frappe.get_all(
         "Classroom",
         fields=["name", "room_name", "room_number", "seating_capacity"],
@@ -385,6 +403,7 @@ def get_timetable_options():
         "all_courses": all_courses,
         "instructors": instructors,
         "rooms": rooms,
+        "current_instructor": ctx["profile_id"] if ctx.get("role") == "teacher" else "",
     }
 
 
@@ -398,10 +417,10 @@ def validate_timetable_slot(
     room: str = "",
     exclude_name: str | None = None,
 ):
-    """Live conflict check endpoint for Admin Timetable Modal."""
-    from education.education.portal_api import _require_role
-
-    _require_role("admin")
+    """Live conflict check endpoint for Timetable Modal (Admin & Teacher)."""
+    ctx = _require_timetable_manager()
+    if ctx.get("role") == "teacher":
+        instructor = ctx["profile_id"]
     conflicts = _find_conflicts(
         schedule_date=schedule_date,
         from_time=_normalize_time(from_time),
@@ -426,9 +445,16 @@ def save_course_schedule(
     schedule_id: str | None = None,
 ):
     """Create or update a Course Schedule with Room/Instructor/Section conflict checks."""
-    from education.education.portal_api import _require_role
-
-    ctx = _require_role("admin")
+    ctx = _require_timetable_manager()
+    if ctx.get("role") == "teacher":
+        instructor = ctx["profile_id"]
+        if schedule_id and frappe.db.exists("Course Schedule", schedule_id):
+            owner_instructor = frappe.db.get_value("Course Schedule", schedule_id, "instructor")
+            if owner_instructor != ctx["profile_id"]:
+                frappe.throw(
+                    _("You can only edit your own scheduled classes."),
+                    exc=frappe.PermissionError,
+                )
     prev_user = frappe.session.user
     frappe.set_user(ctx["user"])
     try:
@@ -503,11 +529,16 @@ def _save_course_schedule_impl(
 @frappe.whitelist(allow_guest=True)
 def delete_course_schedule(schedule_id: str):
     """Delete a Course Schedule."""
-    from education.education.portal_api import _require_role
-
-    ctx = _require_role("admin")
+    ctx = _require_timetable_manager()
     if not frappe.db.exists("Course Schedule", schedule_id):
         frappe.throw(_("Course Schedule '{0}' not found.").format(schedule_id))
+    if ctx.get("role") == "teacher":
+        owner_instructor = frappe.db.get_value("Course Schedule", schedule_id, "instructor")
+        if owner_instructor != ctx["profile_id"]:
+            frappe.throw(
+                _("You can only delete your own scheduled classes."),
+                exc=frappe.PermissionError,
+            )
     prev_user = frappe.session.user
     frappe.set_user(ctx["user"])
     try:

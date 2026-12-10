@@ -107,9 +107,9 @@
               class="p-2 border-r border-[#E5E7EB] last:border-r-0 min-h-[92px]"
               :class="[
                 day.isToday ? 'bg-[#F6EFF4]/35' : '',
-                role === 'admin' ? 'hover:bg-gray-50 cursor-pointer' : '',
+                canManage ? 'hover:bg-gray-50 cursor-pointer' : '',
               ]"
-              @click="role === 'admin' && $emit('create-slot', { date: day.date, from_time: slot.from_time, to_time: slot.to_time })"
+              @click="canManage && $emit('create-slot', { date: day.date, from_time: slot.from_time, to_time: slot.to_time })"
             >
               <div class="space-y-1.5">
                 <!-- Exams in this slot -->
@@ -131,11 +131,11 @@
                 <div
                   v-for="item in itemsForCell(day.date, slot, 'class')"
                   :key="item.name"
-                  @click.stop="role === 'admin' && $emit('edit-slot', item)"
+                  @click.stop="canManage && $emit('edit-slot', item)"
                   class="rounded-md border border-[#E5E7EB] border-l-4 bg-white p-2 text-xs space-y-1 shadow-2xs transition"
                   :class="[
                     item.is_lab ? 'border-l-[#017E84] bg-[#E6F4F5]/45' : 'border-l-indigo-500 bg-indigo-50/20',
-                    role === 'admin' ? 'hover:shadow-sm hover:border-[#714B67]/40 cursor-pointer' : '',
+                    canManage ? 'hover:shadow-sm hover:border-[#714B67]/40 cursor-pointer' : '',
                   ]"
                 >
                   <div class="flex items-center justify-between gap-1">
@@ -215,7 +215,7 @@
         <div
           v-for="item in dayItems"
           :key="item.name"
-          @click="item.entry_type === 'class' && role === 'admin' && $emit('edit-slot', item)"
+          @click="item.entry_type === 'class' && canManage && $emit('edit-slot', item)"
           class="rounded-lg border border-[#E5E7EB] border-l-4 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
           :class="[
             item.entry_type === 'exam'
@@ -223,7 +223,7 @@
               : item.is_lab
                 ? 'border-l-[#017E84] bg-[#E6F4F5]/40'
                 : 'border-l-indigo-500 bg-white',
-            item.entry_type === 'class' && role === 'admin' ? 'cursor-pointer hover:bg-gray-50' : '',
+            item.entry_type === 'class' && canManage ? 'cursor-pointer hover:bg-gray-50' : '',
           ]"
         >
           <div class="space-y-1">
@@ -282,6 +282,7 @@ const props = defineProps({
 
 defineEmits(['prev-week', 'today', 'next-week', 'mark-attendance', 'create-slot', 'edit-slot'])
 
+const canManage = computed(() => props.role === 'admin' || props.role === 'teacher')
 const viewMode = ref('week')
 
 function attendanceBadgeClass(status) {
