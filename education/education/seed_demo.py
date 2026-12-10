@@ -77,7 +77,7 @@ def purge_demo_data():
         "Student",
         "Course",
         "Program",
-        "Room",
+        "Classroom",
         "Academic Term",
         "Academic Year",
     ]:
@@ -297,7 +297,7 @@ def reset_and_seed_demo():
     for r_name in ("BCA-101", "BCA-102", "BBA-201", "BBA-202", "CS-LAB-1"):
         r_doc = frappe.get_doc(
             {
-                "doctype": "Room",
+                "doctype": "Classroom",
                 "room_name": r_name,
                 "room_number": r_name,
                 "seating_capacity": 30,

@@ -69,7 +69,7 @@ def _find_conflicts(
         if not r_id:
             return ""
         if r_id not in room_name_cache:
-            room_name_cache[r_id] = frappe.db.get_value("Room", r_id, "room_name") or r_id
+            room_name_cache[r_id] = frappe.db.get_value("Classroom", r_id, "room_name") or r_id
         return room_name_cache[r_id]
 
     for cs in day_schedules:
@@ -258,7 +258,7 @@ def get_timetable(
         if s.course not in course_cache:
             course_cache[s.course] = frappe.db.get_value("Course", s.course, "course_name") or s.course
         if s.room and s.room not in room_cache:
-            room_cache[s.room] = frappe.db.get_value("Room", s.room, "room_name") or s.room
+            room_cache[s.room] = frappe.db.get_value("Classroom", s.room, "room_name") or s.room
 
         r_name = room_cache.get(s.room, "")
         c_full = course_cache[s.course]
@@ -313,7 +313,7 @@ def get_timetable(
         if ex.course not in course_cache:
             course_cache[ex.course] = frappe.db.get_value("Course", ex.course, "course_name") or ex.course
         if ex.room and ex.room not in room_cache:
-            room_cache[ex.room] = frappe.db.get_value("Room", ex.room, "room_name") or ex.room
+            room_cache[ex.room] = frappe.db.get_value("Classroom", ex.room, "room_name") or ex.room
         exams.append(
             {
                 "name": ex.name,
@@ -372,7 +372,7 @@ def get_timetable_options():
         "Instructor", fields=["name", "instructor_name"], order_by="instructor_name asc"
     )
     rooms = frappe.get_all(
-        "Room",
+        "Classroom",
         fields=["name", "room_name", "room_number", "seating_capacity"],
         order_by="room_name asc",
     )

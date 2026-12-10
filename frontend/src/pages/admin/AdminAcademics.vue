@@ -467,7 +467,7 @@
                 Edit
               </button>
               <a
-                :href="`/app/room/${encodeURIComponent(r.name)}`"
+                :href="`/desk/classroom/${encodeURIComponent(r.name)}`"
                 target="_blank"
                 class="font-semibold text-indigo-600 hover:text-indigo-800"
               >

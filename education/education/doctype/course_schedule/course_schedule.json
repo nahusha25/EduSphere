@@ -90,7 +90,7 @@
    "fieldname": "room",
    "fieldtype": "Link",
    "label": "Room",
-   "options": "Room",
+   "options": "Classroom",
    "reqd": 1
   },
   {

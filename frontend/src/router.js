@@ -188,6 +188,9 @@ router.beforeEach(async (to) => {
   }
 
   if (to.meta?.public) {
+    if (to.path.startsWith('/login')) {
+      return true
+    }
     if (auth.isAuthenticated) {
       return auth.homePathForRole(auth.role)
     }

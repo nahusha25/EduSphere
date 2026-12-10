@@ -121,7 +121,7 @@
    "fieldname": "room",
    "fieldtype": "Link",
    "label": "Room",
-   "options": "Room"
+   "options": "Classroom"
   },
   {
    "fieldname": "examiner",

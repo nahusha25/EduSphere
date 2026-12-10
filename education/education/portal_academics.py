@@ -1207,7 +1207,7 @@ def get_academics_rooms():
     """Return all Rooms with room_name, room_number, seating_capacity, and Lab/Classroom badge."""
     _require_admin()
     rooms = frappe.get_all(
-        "Room",
+        "Classroom",
         fields=["name", "room_name", "room_number", "seating_capacity"],
         order_by="room_name asc",
     )
@@ -1229,8 +1229,8 @@ def save_room(
     if not room_name:
         frappe.throw(_("Room Name is required."))
 
-    if room_id and frappe.db.exists("Room", room_id):
-        doc = frappe.get_doc("Room", room_id)
+    if room_id and frappe.db.exists("Classroom", room_id):
+        doc = frappe.get_doc("Classroom", room_id)
         doc.room_name = room_name
         doc.room_number = (room_number or room_name).strip()
         doc.seating_capacity = int(seating_capacity or 30)
@@ -1238,7 +1238,7 @@ def save_room(
     else:
         doc = frappe.get_doc(
             {
-                "doctype": "Room",
+                "doctype": "Classroom",
                 "room_name": room_name,
                 "room_number": (room_number or room_name).strip(),
                 "seating_capacity": int(seating_capacity or 30),
