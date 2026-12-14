@@ -224,7 +224,7 @@ def sync_instructor_to_linked(doc, method=None):
             if _norm_str(emp.image) != desired_image:
                 emp.image = desired_image
                 emp_changed = True
-            if (emp.gender or None) != desired_gender:
+            if desired_gender and (emp.gender or None) != desired_gender:
                 emp.gender = desired_gender
                 emp_changed = True
             if doc.department and (emp.department or None) != doc.department:
@@ -400,7 +400,7 @@ def sync_user_to_profiles(doc, method=None):
             if _norm_str(emp.image) != desired_image:
                 emp.image = desired_image
                 emp_changed = True
-            if (emp.gender or None) != desired_gender:
+            if desired_gender and (emp.gender or None) != desired_gender:
                 emp.gender = desired_gender
                 emp_changed = True
             if emp_changed:
