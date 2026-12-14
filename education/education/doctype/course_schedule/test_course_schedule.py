@@ -18,7 +18,7 @@ from education.education.test_utils import (
     create_student_group,
     create_instructor,
     create_course,
-    create_room,
+    create_classroom,
 )
 
 
@@ -40,8 +40,8 @@ class TestCourseSchedule(FrappeTestCase):
         create_course()
         create_course("Test Course 2")
 
-        create_room()
-        create_room("Test Room 2")
+        create_classroom()
+        create_classroom("Test Room 2")
 
     def tearDown(self):
         frappe.db.rollback()
@@ -55,7 +55,7 @@ class TestCourseSchedule(FrappeTestCase):
             from_time=cs1.from_time,
             to_time=cs1.to_time,
             instructor="Test Instructor 2",
-            room=frappe.get_all("Room")[1].name,
+            room=frappe.get_all("Classroom", order_by="creation asc")[1].name,
             do_not_save=1,
         )
         self.assertRaises(OverlapError, cs2.save)
@@ -70,7 +70,7 @@ class TestCourseSchedule(FrappeTestCase):
             from_time=cs1.from_time,
             to_time=cs1.to_time,
             student_group="Test Student Group 2",
-            room=frappe.get_all("Room")[1].name,
+            room=frappe.get_all("Classroom", order_by="creation asc")[1].name,
             do_not_save=1,
         )
         self.assertRaises(OverlapError, cs2.save)
@@ -101,7 +101,7 @@ class TestCourseSchedule(FrappeTestCase):
             to_time=cs1.to_time,
             student_group="Test Student Group 2",
             instructor="Test Instructor 2",
-            room=frappe.get_all("Room")[1].name,
+            room=frappe.get_all("Classroom", order_by="creation asc")[1].name,
         )
 
     def test_update_schedule_date(self):
@@ -119,7 +119,9 @@ def make_course_schedule_test_record(**args):
     course_schedule.student_group = args.student_group or "Test Student Group"
     course_schedule.course = args.course or "Test Course"
     course_schedule.instructor = args.instructor or "Test Instructor"
-    course_schedule.room = args.room or frappe.get_all("Room")[0].name
+    course_schedule.room = (
+        args.room or frappe.get_all("Classroom", order_by="creation asc")[0].name
+    )
 
     course_schedule.schedule_date = args.schedule_date or today()
     course_schedule.from_time = args.from_time or to_timedelta("01:00:00")

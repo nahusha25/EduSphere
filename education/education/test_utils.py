@@ -250,6 +250,13 @@ def create_room(room_name="Test Room"):
         room.save()
 
 
+def create_classroom(room_name="Test Room"):
+    if not frappe.db.exists("Classroom", {"room_name": room_name}):
+        classroom = frappe.new_doc("Classroom")
+        classroom.room_name = room_name
+        classroom.save()
+
+
 def create_grading_scale(grading_scale_name="_Test Grading Scale"):
     if frappe.db.exists("Grading Scale", grading_scale_name):
         return
