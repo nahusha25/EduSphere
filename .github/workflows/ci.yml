@@ -2,6 +2,15 @@ name: CI
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - edu-portal-v16
+    paths-ignore:
+      - "**.css"
+      - "**.js"
+      - "**.md"
+      - "**.html"
+      - "**.csv"
   pull_request:
     paths-ignore:
       - "**.css"
@@ -26,6 +35,7 @@ jobs:
     timeout-minutes: 60
     env:
       NODE_ENV: "production"
+      DEBIAN_FRONTEND: noninteractive
 
     strategy:
       fail-fast: false
@@ -34,7 +44,7 @@ jobs:
 
     services:
       mysql:
-        image: mariadb:10.6
+        image: mariadb:10.11
         env:
           MARIADB_ROOT_PASSWORD: "root"
         ports:
@@ -90,7 +100,7 @@ jobs:
 
       - name: Get yarn cache directory path
         id: yarn-cache-dir-path
-        run: echo "::set-output name=dir::$(yarn cache dir)"
+        run: echo "dir=$(yarn cache dir)" >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache@v4
         id: yarn-cache

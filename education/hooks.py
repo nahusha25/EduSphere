@@ -294,3 +294,7 @@ before_tests = "education.education.test_utils.before_tests"
 # Recommended only for DocTypes which have limited documents with untranslated names
 # For example: Role, Gender, etc.
 # translated_search_doctypes = []
+
+fixtures = [
+	{"dt": "Custom HTML Block", "filters": [["name", "in", ["Edu Portal Banner"]]]},
+]
