@@ -5,10 +5,21 @@ set -e
 cd ~ || exit
 
 export DEBIAN_FRONTEND=noninteractive
+export GIT_TERMINAL_PROMPT=0
+
+if [ -n "${CI_GITHUB_TOKEN:-}" ]; then
+    export GIT_CONFIG_COUNT=3
+    export GIT_CONFIG_KEY_0="credential.helper"
+    export GIT_CONFIG_VALUE_0=""
+    export GIT_CONFIG_KEY_1="credential.https://github.com.username"
+    export GIT_CONFIG_VALUE_1="x-access-token"
+    export GIT_CONFIG_KEY_2="credential.https://github.com.helper"
+    export GIT_CONFIG_VALUE_2='!f() { test "$1" = get && echo "password=$CI_GITHUB_TOKEN"; }; f'
+fi
 
 sudo apt-get update
 sudo apt-get remove -y mysql-server mysql-client || true
-sudo apt-get install -y libcups2-dev redis-server mariadb-client
+sudo apt-get install -y libcups2-dev redis-server mariadb-client libmariadb-dev pkg-config cron
 
 pip install frappe-bench
 

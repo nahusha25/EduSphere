@@ -115,6 +115,7 @@ jobs:
           bash ${GITHUB_WORKSPACE}/.github/helper/install.sh
         env:
           BRANCH_TO_CLONE: "version-16"
+          CI_GITHUB_TOKEN: ${{ github.token }}
 
       - name: Run Tests
         run: cd ~/frappe-bench/ && bench --site test_site run-tests --app education
