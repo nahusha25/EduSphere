@@ -9,8 +9,9 @@ on:
       - "**.html"
       - "**.csv"
   schedule:
-    # Run everday at midnight UTC / 5:30 IST
+    # Run everyday at midnight UTC / 5:30 IST
     - cron: "0 0 * * *"
+
 env:
   EDUCATION_BRANCH: ${{ github.base_ref || github.ref_name }}
 
@@ -102,7 +103,7 @@ jobs:
         run: |
           bash ${GITHUB_WORKSPACE}/.github/helper/install.sh
         env:
-          BRANCH_TO_CLONE: ${{ env.EDUCATION_BRANCH }}
+          BRANCH_TO_CLONE: "version-16"
 
       - name: Run Tests
         run: cd ~/frappe-bench/ && bench --site test_site run-tests --app education
