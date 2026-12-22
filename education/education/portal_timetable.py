@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 import frappe
 from frappe import _
 from frappe.utils import add_days, getdate, nowdate
@@ -69,7 +71,7 @@ def _find_conflicts(
         if not r_id:
             return ""
         if r_id not in room_name_cache:
-            room_name_cache[r_id] = frappe.db.get_value("Classroom", r_id, "room_name") or r_id
+            room_name_cache[r_id] = frappe.db.get_value("Room", r_id, "room_name") or r_id
         return room_name_cache[r_id]
 
     for cs in day_schedules:
@@ -258,7 +260,7 @@ def get_timetable(
         if s.course not in course_cache:
             course_cache[s.course] = frappe.db.get_value("Course", s.course, "course_name") or s.course
         if s.room and s.room not in room_cache:
-            room_cache[s.room] = frappe.db.get_value("Classroom", s.room, "room_name") or s.room
+            room_cache[s.room] = frappe.db.get_value("Room", s.room, "room_name") or s.room
 
         r_name = room_cache.get(s.room, "")
         c_full = course_cache[s.course]
@@ -313,7 +315,7 @@ def get_timetable(
         if ex.course not in course_cache:
             course_cache[ex.course] = frappe.db.get_value("Course", ex.course, "course_name") or ex.course
         if ex.room and ex.room not in room_cache:
-            room_cache[ex.room] = frappe.db.get_value("Classroom", ex.room, "room_name") or ex.room
+            room_cache[ex.room] = frappe.db.get_value("Room", ex.room, "room_name") or ex.room
         exams.append(
             {
                 "name": ex.name,
@@ -390,7 +392,7 @@ def get_timetable_options():
             "Instructor", fields=["name", "instructor_name"], order_by="instructor_name asc"
         )
     rooms = frappe.get_all(
-        "Classroom",
+        "Room",
         fields=["name", "room_name", "room_number", "seating_capacity"],
         order_by="room_name asc",
     )
@@ -547,3 +549,136 @@ def delete_course_schedule(schedule_id: str):
     finally:
         frappe.set_user(prev_user)
     return {"ok": True}
+
+
+@frappe.whitelist(allow_guest=True)
+def generate_semester_timetable(
+    source_week_start: str | None = None,
+    target_start_date: str | None = None,
+    target_end_date: str | None = None,
+    student_group: str = "All",
+):
+    """Copy a source Mon-Fri timetable pattern across a date range (skipping weekends, holidays, and overlaps)."""
+    from education.education.portal_api import _require_role
+
+    ctx = _require_role("admin")
+    src_mon, src_sun = _week_bounds(source_week_start)
+    if not target_start_date:
+        target_start_date = str(src_mon + timedelta(days=7))
+    if not target_end_date:
+        settings = frappe.get_single("Education Settings")
+        term_end = (
+            frappe.db.get_value("Academic Term", settings.current_academic_term, "term_end_date")
+            if settings.current_academic_term
+            else None
+        )
+        target_end_date = str(term_end or (src_mon + timedelta(days=28)))
+
+    start_dt = getdate(target_start_date)
+    end_dt = getdate(target_end_date)
+    if end_dt < start_dt:
+        frappe.throw(_("End date must be on or after start date."))
+    if (end_dt - start_dt).days > 180:
+        frappe.throw(_("Date range cannot exceed 180 days at once."))
+
+    src_filters = {"schedule_date": ["between", [str(src_mon), str(src_sun)]]}
+    if student_group and student_group != "All":
+        src_filters["student_group"] = student_group
+
+    src_rows = frappe.get_all(
+        "Course Schedule",
+        filters=src_filters,
+        fields=[
+            "student_group",
+            "course",
+            "instructor",
+            "room",
+            "schedule_date",
+            "from_time",
+            "to_time",
+            "class_schedule_color",
+        ],
+        order_by="schedule_date asc, from_time asc",
+    )
+    if not src_rows:
+        frappe.throw(_("No classes found in the source week ({0} to {1}) to copy.").format(src_mon, src_sun))
+
+    # Group template slots by weekday (0=Mon .. 4=Fri)
+    by_weekday: dict[int, list] = {}
+    for r in src_rows:
+        wd = getdate(r.schedule_date).weekday()
+        if wd < 5:
+            by_weekday.setdefault(wd, []).append(r)
+
+    # Load holiday dates safely if a default Holiday List exists
+    holiday_dates = set()
+    try:
+        hl_name = frappe.db.get_value("Company", frappe.db.get_default("company"), "default_holiday_list")
+        if not hl_name:
+            hl_list = frappe.get_all("Holiday List", limit_page_length=1, pluck="name", order_by="creation desc")
+            hl_name = hl_list[0] if hl_list else None
+        if hl_name:
+            for h in frappe.get_all(
+                "Holiday",
+                filters={"parent": hl_name, "holiday_date": ["between", [str(start_dt), str(end_dt)]]},
+                pluck="holiday_date",
+            ):
+                holiday_dates.add(str(h))
+    except Exception:
+        pass
+
+    created = 0
+    skipped = 0
+    holidays_skipped = 0
+    prev_user = frappe.session.user
+    frappe.set_user(ctx["user"])
+    try:
+        cursor = start_dt
+        while cursor <= end_dt:
+            wd = cursor.weekday()
+            cur_str = str(cursor)
+            if wd < 5:
+                if cur_str in holiday_dates:
+                    holidays_skipped += 1
+                else:
+                    for tpl in by_weekday.get(wd, []):
+                        exists = frappe.db.exists(
+                            "Course Schedule",
+                            {
+                                "student_group": tpl.student_group,
+                                "schedule_date": cur_str,
+                                "from_time": tpl.from_time,
+                            },
+                        )
+                        if exists:
+                            skipped += 1
+                            continue
+                        try:
+                            frappe.get_doc(
+                                {
+                                    "doctype": "Course Schedule",
+                                    "student_group": tpl.student_group,
+                                    "course": tpl.course,
+                                    "instructor": tpl.instructor,
+                                    "room": tpl.room,
+                                    "schedule_date": cur_str,
+                                    "from_time": tpl.from_time,
+                                    "to_time": tpl.to_time,
+                                    "class_schedule_color": tpl.class_schedule_color or "blue",
+                                }
+                            ).insert(ignore_permissions=True)
+                            created += 1
+                        except Exception:
+                            skipped += 1
+            cursor += timedelta(days=1)
+        frappe.db.commit()
+    finally:
+        frappe.set_user(prev_user)
+
+    return {
+        "created": created,
+        "skipped": skipped,
+        "holidays_skipped": holidays_skipped,
+        "start_date": str(start_dt),
+        "end_date": str(end_dt),
+    }

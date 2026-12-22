@@ -194,6 +194,61 @@ def logout():
 
 
 @frappe.whitelist(allow_guest=True)
+def change_password(current_password: str, new_password: str):
+    """Allow an authenticated portal user (student/teacher/admin) to change their password."""
+    from frappe.utils.password import update_password
+
+    ctx = _get_token_payload()
+    if not current_password or not new_password:
+        frappe.throw(_("Current password and new password are required."))
+    if len(new_password) < 8:
+        frappe.throw(_("New password must be at least 8 characters long."))
+    if current_password == new_password:
+        frappe.throw(_("New password must be different from your current password."))
+
+    try:
+        check_password(ctx["user"], current_password)
+    except Exception:
+        frappe.throw(_("Current password is incorrect."), exc=frappe.AuthenticationError)
+
+    prev_user = frappe.session.user
+    frappe.set_user("Administrator")
+    try:
+        update_password(ctx["user"], new_password)
+        frappe.db.commit()
+    finally:
+        frappe.set_user(prev_user)
+
+    return {"ok": True, "message": "Password updated successfully."}
+
+
+@frappe.whitelist(allow_guest=True)
+def request_password_reset(email: str):
+    """Trigger Frappe's native password reset email without leaking whether the email exists."""
+    user_email = (email or "").strip().lower()
+    if not user_email or "@" not in user_email:
+        frappe.throw(_("Please enter a valid email address."))
+
+    generic_msg = "If an active account exists for that email, a password reset link has been sent."
+    prev_user = frappe.session.user
+    frappe.set_user("Administrator")
+    try:
+        enabled = frappe.db.get_value("User", user_email, "enabled")
+        if enabled:
+            try:
+                user_doc = frappe.get_doc("User", user_email)
+                user_doc.reset_password(send_email=True)
+                frappe.db.commit()
+            except Exception:
+                # Outgoing SMTP may not be configured on local dev benches
+                frappe.log_error(frappe.get_traceback(), "Portal Password Reset Email Failed")
+    finally:
+        frappe.set_user(prev_user)
+
+    return {"ok": True, "message": generic_msg}
+
+
+@frappe.whitelist(allow_guest=True)
 def me():
     """Return the authenticated user's role and profile context from X-Edu-Token."""
     return _get_token_payload()
@@ -317,7 +372,7 @@ def get_student_overview():
         section_att_status = next((r.status for r in today_att_rows if not r.course_schedule), "")
         for c in today_classes:
             c["course_name"] = frappe.db.get_value("Course", c["course"], "course_name") or c["course"]
-            c["room"] = frappe.db.get_value("Classroom", c["room"], "room_name") or c["room"]
+            c["room"] = frappe.db.get_value("Room", c["room"], "room_name") or c["room"]
             c["is_lab"] = "LAB" in (c.get("room") or "").upper()
             c["attendance_status"] = sched_att_map.get(c["name"]) or section_att_status
 
@@ -427,7 +482,7 @@ def get_teacher_overview():
     awaiting_attendance = 0
     for c in today_classes:
         c["course_name"] = frappe.db.get_value("Course", c["course"], "course_name") or c["course"]
-        c["room"] = frappe.db.get_value("Classroom", c["room"], "room_name") or c["room"]
+        c["room"] = frappe.db.get_value("Room", c["room"], "room_name") or c["room"]
         c["is_lab"] = "LAB" in (c.get("room") or "").upper()
         marked = frappe.db.exists(
             "Student Attendance",
@@ -651,6 +706,7 @@ from education.education.portal_academics import (  # noqa: E402, F401
 )
 from education.education.portal_timetable import (  # noqa: E402, F401
     delete_course_schedule,
+    generate_semester_timetable,
     get_timetable,
     get_timetable_options,
     save_course_schedule,
@@ -714,4 +770,75 @@ from education.education.portal_notices import (  # noqa: E402, F401
     create_notice,
     delete_notice,
     get_notices,
+)
+from education.education.portal_audit import (  # noqa: E402, F401
+    get_audit_logs,
+    wrap_audit_endpoints,
+)
+from education.education.portal_hall_tickets import (  # noqa: E402, F401
+    get_admin_hall_tickets,
+    get_student_hall_ticket,
+    release_hall_ticket,
+    save_hall_ticket_config,
+    set_student_hall_ticket_override,
+)
+
+# Automatically audit-log every mutating teacher & admin portal endpoint
+wrap_audit_endpoints(
+    globals(),
+    {
+        # Hall Tickets
+        "save_hall_ticket_config": ("Hall Tickets", "Saved hall ticket config", "Program"),
+        "release_hall_ticket": ("Hall Tickets", "Released hall tickets", "Program"),
+        "set_student_hall_ticket_override": ("Hall Tickets", "Updated unpaid hall ticket override", "Student"),
+        # Admissions
+        "update_applicant_status": ("Admissions", "Updated applicant status", "Student Applicant"),
+        "enroll_applicant": ("Admissions", "Enrolled applicant", "Student"),
+        # Academics
+        "save_program": ("Academics", "Saved program", "Program"),
+        "toggle_program_course_required": ("Academics", "Toggled required course", "Program"),
+        "save_course": ("Academics", "Saved course", "Course"),
+        "add_course_topic": ("Academics", "Added course topic", "Course"),
+        "remove_course_topic": ("Academics", "Removed course topic", "Course"),
+        "attach_course_to_program": ("Academics", "Attached course to program", "Program"),
+        "detach_course_from_program": ("Academics", "Detached course from program", "Program"),
+        "create_section": ("Academics", "Created section", "Student Group"),
+        "save_section": ("Academics", "Saved section", "Student Group"),
+        "update_section_roster": ("Academics", "Updated section roster", "Student Group"),
+        "create_student_direct": ("Academics", "Created student", "Student"),
+        "update_student_direct": ("Academics", "Updated student", "Student"),
+        "save_instructor": ("Academics", "Saved instructor", "Instructor"),
+        "save_room": ("Academics", "Saved room", "Room"),
+        # Timetable
+        "save_course_schedule": ("Timetable", "Saved course schedule", "Course Schedule"),
+        "delete_course_schedule": ("Timetable", "Deleted course schedule", "Course Schedule"),
+        "generate_semester_timetable": ("Timetable", "Generated semester timetable", "Course Schedule"),
+        # Attendance & Leaves
+        "mark_batch_attendance": ("Attendance", "Marked attendance", "Student Attendance"),
+        "review_leave_request": ("Leaves", "Reviewed leave request", "Student Leave Application"),
+        # Exams & Gradebook
+        "save_grading_scale": ("Exams", "Saved grading scale", "Grading Scale"),
+        "save_assessment_criteria": ("Exams", "Saved assessment criteria", "Assessment Criteria"),
+        "save_assessment_group": ("Exams", "Saved assessment group", "Assessment Group"),
+        "save_assessment_plan": ("Exams", "Saved assessment plan", "Assessment Plan"),
+        "cancel_assessment_plan": ("Exams", "Cancelled assessment plan", "Assessment Plan"),
+        "save_gradebook_scores": ("Gradebook", "Saved gradebook scores", "Assessment Plan"),
+        "promote_students_batch": ("Exams", "Promoted students", "Program Enrollment"),
+        # Fees & Finance
+        "save_fee_category": ("Fees", "Saved fee category", "Fee Category"),
+        "save_fee_structure": ("Fees", "Saved fee structure", "Fee Structure"),
+        "create_fee_schedule_and_generate": ("Fees", "Generated fee schedule", "Fee Schedule"),
+        "record_admin_payment": ("Fees", "Recorded payment", "Sales Invoice"),
+        # Notices
+        "create_notice": ("Notices", "Created notice", "Note"),
+        "delete_notice": ("Notices", "Deleted notice", "Note"),
+        # Settings
+        "update_education_settings": ("Settings", "Updated education settings", "Education Settings"),
+        "save_academic_year": ("Settings", "Saved academic year", "Academic Year"),
+        "set_active_academic_year": ("Settings", "Set active academic year", "Academic Year"),
+        "save_academic_term": ("Settings", "Saved academic term", "Academic Term"),
+        "set_active_academic_term": ("Settings", "Set active academic term", "Academic Term"),
+        "save_department": ("Settings", "Saved department", "Department"),
+        "save_student_batch": ("Settings", "Saved student batch", "Student Batch Name"),
+    },
 )

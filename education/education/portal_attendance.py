@@ -199,7 +199,7 @@ def get_teacher_attendance_options(date: str | None = None, schedule: str | None
 
     for s in schedules:
         s["course_name"] = frappe.db.get_value("Course", s["course"], "course_name") or s["course"]
-        s["room_name"] = frappe.db.get_value("Classroom", s["room"], "room_name") or s["room"]
+        s["room_name"] = frappe.db.get_value("Room", s["room"], "room_name") or s["room"]
         s["from_time"] = str(s["from_time"])[:5]
         s["to_time"] = str(s["to_time"])[:5]
         s["attendance_marked"] = (s["name"] in marked_schedules) or (s["student_group"] in marked_groups)

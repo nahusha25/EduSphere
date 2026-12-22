@@ -94,9 +94,18 @@
           </div>
 
           <div>
-            <label class="block text-xs font-semibold text-gray-700 mb-1">
-              Password
-            </label>
+            <div class="flex items-center justify-between mb-1">
+              <label class="block text-xs font-semibold text-gray-700">
+                Password
+              </label>
+              <button
+                type="button"
+                @click="openForgotModal"
+                class="text-[11px] font-semibold text-[#017E84] hover:text-[#01666B] hover:underline"
+              >
+                Forgot password?
+              </button>
+            </div>
             <div class="relative">
               <Lock class="h-4 w-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
@@ -169,6 +178,37 @@
     <div class="text-center text-[11px] text-gray-400">
       Powered by Education Portal · Unified Campus Workspace
     </div>
+
+    <!-- Forgot Password Modal -->
+    <div v-if="forgotOpen" class="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+      <div class="bg-white rounded-xl max-w-sm w-full p-6 shadow-xl border border-[#DEE2E6]">
+        <h3 class="text-base font-bold text-gray-900">Reset Password</h3>
+        <p class="text-xs text-gray-500 mt-1">
+          Enter your registered portal email address. If your account is active, we'll send a password reset link.
+        </p>
+        <form class="mt-4 space-y-3" @submit.prevent="submitForgot">
+          <input
+            v-model="forgotEmail"
+            type="email"
+            required
+            placeholder="you@demo.edu"
+            class="odoo-input !text-xs"
+          />
+          <div v-if="forgotMsg" class="rounded-md bg-emerald-50 border border-emerald-200 px-3 py-2 text-xs text-emerald-800">
+            {{ forgotMsg }}
+          </div>
+          <div v-if="forgotError" class="rounded-md bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">
+            {{ forgotError }}
+          </div>
+          <div class="flex justify-end gap-2 pt-1">
+            <button type="button" @click="forgotOpen = false" class="odoo-btn-secondary">Close</button>
+            <button type="submit" :disabled="forgotLoading" class="odoo-btn-primary">
+              {{ forgotLoading ? 'Sending...' : 'Send Reset Link' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -197,6 +237,33 @@ const email = ref('')
 const password = ref('')
 const showPassword = ref(false)
 const schoolName = ref('Demo University')
+
+const forgotOpen = ref(false)
+const forgotEmail = ref('')
+const forgotLoading = ref(false)
+const forgotMsg = ref('')
+const forgotError = ref('')
+
+function openForgotModal() {
+  forgotEmail.value = email.value || ''
+  forgotMsg.value = ''
+  forgotError.value = ''
+  forgotOpen.value = true
+}
+
+async function submitForgot() {
+  forgotLoading.value = true
+  forgotMsg.value = ''
+  forgotError.value = ''
+  try {
+    const res = await portalCall('request_password_reset', { email: forgotEmail.value })
+    forgotMsg.value = res?.message || 'If an active account exists, a password reset link has been sent.'
+  } catch (err) {
+    forgotError.value = err.message || 'Unable to send reset link'
+  } finally {
+    forgotLoading.value = false
+  }
+}
 
 const activePortal = ref(resolvePortalFromRoute())
 

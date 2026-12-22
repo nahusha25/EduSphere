@@ -197,7 +197,7 @@ def get_exam_setup():
         order_by="instructor_name asc",
     )
     rooms = frappe.get_all(
-        "Classroom",
+        "Room",
         fields=["name", "room_name", "seating_capacity"],
         order_by="room_name asc",
     )
@@ -427,7 +427,7 @@ def get_assessment_plans(
         if p.course not in course_cache:
             course_cache[p.course] = frappe.db.get_value("Course", p.course, "course_name") or p.course
         if p.room and p.room not in room_cache:
-            room_cache[p.room] = frappe.db.get_value("Classroom", p.room, "room_name") or p.room
+            room_cache[p.room] = frappe.db.get_value("Room", p.room, "room_name") or p.room
         if p.student_group not in sg_count_cache:
             sg_count_cache[p.student_group] = frappe.db.count(
                 "Student Group Student", {"parent": p.student_group, "active": 1}
@@ -632,7 +632,7 @@ def get_gradebook_sheet(assessment_plan: str):
 
     course_name = frappe.db.get_value("Course", plan.course, "course_name") or plan.course
     room_name = (
-        frappe.db.get_value("Classroom", plan.room, "room_name") or plan.room
+        frappe.db.get_value("Room", plan.room, "room_name") or plan.room
         if plan.room
         else ""
     )
@@ -992,7 +992,7 @@ def get_student_grades():
         )
         for ex in up_raw:
             c_name = course_cache.get(ex.course) or frappe.db.get_value("Course", ex.course, "course_name") or ex.course
-            r_name = frappe.db.get_value("Classroom", ex.room, "room_name") or ex.room if ex.room else ""
+            r_name = frappe.db.get_value("Room", ex.room, "room_name") or ex.room if ex.room else ""
             upcoming_exams.append(
                 {
                     "name": ex.name,

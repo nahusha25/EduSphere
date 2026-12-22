@@ -71,6 +71,12 @@ const routes = [
         component: () => import('@/pages/student/StudentFees.vue'),
         meta: { title: 'Fees', role: 'student' },
       },
+      {
+        path: 'hall-ticket',
+        name: 'StudentHallTicket',
+        component: () => import('@/pages/student/StudentHallTicket.vue'),
+        meta: { title: 'Hall Ticket', role: 'student' },
+      },
     ],
   },
 
@@ -109,6 +115,12 @@ const routes = [
         name: 'TeacherGradebook',
         component: () => import('@/pages/teacher/TeacherGradebook.vue'),
         meta: { title: 'Gradebook', role: 'teacher' },
+      },
+      {
+        path: 'audit-logs',
+        name: 'TeacherAuditLogs',
+        component: () => import('@/pages/AuditLogs.vue'),
+        meta: { title: 'Activity Logs', role: 'teacher' },
       },
     ],
   },
@@ -156,6 +168,12 @@ const routes = [
         meta: { title: 'Exams & Promotion', role: 'admin' },
       },
       {
+        path: 'hall-tickets',
+        name: 'AdminHallTickets',
+        component: () => import('@/pages/admin/AdminHallTickets.vue'),
+        meta: { title: 'Hall Tickets', role: 'admin' },
+      },
+      {
         path: 'fees',
         name: 'AdminFees',
         component: () => import('@/pages/admin/AdminFees.vue'),
@@ -166,6 +184,12 @@ const routes = [
         name: 'AdminSettings',
         component: () => import('@/pages/admin/AdminSettings.vue'),
         meta: { title: 'Settings', role: 'admin' },
+      },
+      {
+        path: 'audit-logs',
+        name: 'AdminAuditLogs',
+        component: () => import('@/pages/AuditLogs.vue'),
+        meta: { title: 'Audit Logs', role: 'admin' },
       },
     ],
   },

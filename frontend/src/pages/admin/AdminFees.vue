@@ -5,18 +5,39 @@
         title="Fees & Finance Console"
         breadcrumb="Accounting"
         subtitle="Monitor fee collections, record payments, configure Fee Structures, and generate invoices."
-        :searchable="activeTab === 'invoices'"
+        :searchable="activeTab === 'invoices' || activeTab === 'students'"
         v-model:search="filters.search"
         search-placeholder="Search student name, ID, or invoice..."
-        :record-count="activeTab === 'invoices' ? `${(overview.invoices || []).length} invoice(s)` : null"
+        :record-count="
+          activeTab === 'invoices'
+            ? `${(overview.invoices || []).length} invoice(s)`
+            : activeTab === 'students'
+            ? `${filteredStudents.length} student(s)`
+            : null
+        "
         @update:search="loadOverview"
       >
-        <template v-if="activeTab === 'invoices'" #filters>
-          <select v-model="filters.status" @change="loadOverview" class="odoo-input !w-auto !py-1 !text-xs">
+        <template v-if="activeTab === 'invoices' || activeTab === 'students'" #filters>
+          <select
+            v-if="activeTab === 'invoices'"
+            v-model="filters.status"
+            @change="loadOverview"
+            class="odoo-input !w-auto !py-1 !text-xs"
+          >
             <option value="All">All Statuses</option>
             <option value="Paid">Paid</option>
             <option value="Pending">Pending</option>
             <option value="Overdue">Overdue</option>
+          </select>
+          <select
+            v-else
+            v-model="studentStatusFilter"
+            class="odoo-input !w-auto !py-1 !text-xs"
+          >
+            <option value="All">All Students</option>
+            <option value="Paid">Paid Only</option>
+            <option value="Not Paid">Not Paid / Overdue</option>
+            <option value="Overdue">Overdue Only</option>
           </select>
           <select v-model="filters.program" @change="loadOverview" class="odoo-input !w-auto !py-1 !text-xs">
             <option value="All">All Programs</option>
@@ -146,7 +167,7 @@
                         Receipt
                       </button>
                       <a
-                        :href="`/app/sales-invoice/${inv.name}`"
+                        :href="`/desk/sales-invoice/${inv.name}`"
                         target="_blank"
                         class="rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
                       >
@@ -161,7 +182,102 @@
         </div>
       </div>
 
-      <!-- TAB 2: FEE STRUCTURES & CATEGORIES -->
+      <!-- TAB 2: PAID / NOT PAID STUDENTS -->
+      <div v-if="activeTab === 'students'" class="flex flex-col gap-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <button
+            type="button"
+            @click="studentStatusFilter = 'All'"
+            class="odoo-card border-t-2 border-t-[#714B67] p-4 text-left hover:shadow-md transition"
+            :class="studentStatusFilter === 'All' ? 'ring-2 ring-[#714B67]/25' : ''"
+          >
+            <p class="text-[11px] font-semibold text-gray-500 uppercase">Total Students</p>
+            <p class="mt-1.5 text-2xl font-bold text-gray-900 tabular-nums">{{ (overview.students || []).length }}</p>
+            <p class="mt-0.5 text-[11px] text-gray-500">Click to show all</p>
+          </button>
+          <button
+            type="button"
+            @click="studentStatusFilter = 'Paid'"
+            class="odoo-card border-t-2 border-t-emerald-500 p-4 text-left hover:shadow-md transition"
+            :class="studentStatusFilter === 'Paid' ? 'ring-2 ring-emerald-500/30' : ''"
+          >
+            <p class="text-[11px] font-semibold text-emerald-700 uppercase">Paid Students</p>
+            <p class="mt-1.5 text-2xl font-bold text-emerald-600 tabular-nums">{{ overview.kpis?.paid_students_count ?? 0 }}</p>
+            <p class="mt-0.5 text-[11px] text-gray-500">Zero balance remaining</p>
+          </button>
+          <button
+            type="button"
+            @click="studentStatusFilter = 'Not Paid'"
+            class="odoo-card border-t-2 border-t-rose-500 p-4 text-left hover:shadow-md transition"
+            :class="studentStatusFilter === 'Not Paid' ? 'ring-2 ring-rose-500/30' : ''"
+          >
+            <p class="text-[11px] font-semibold text-rose-700 uppercase">Not Paid Students</p>
+            <p class="mt-1.5 text-2xl font-bold text-rose-600 tabular-nums">{{ overview.kpis?.unpaid_students_count ?? 0 }}</p>
+            <p class="mt-0.5 text-[11px] text-gray-500">Pending or overdue fees</p>
+          </button>
+        </div>
+
+        <div class="odoo-card overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="odoo-table">
+              <thead>
+                <tr>
+                  <th>Student</th>
+                  <th>Program / Section</th>
+                  <th class="text-right">Total Billed</th>
+                  <th class="text-right">Paid</th>
+                  <th class="text-right">Balance Due</th>
+                  <th class="text-center">Fee Status</th>
+                  <th class="text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr v-if="!filteredStudents.length">
+                  <td colspan="7" class="py-8 text-center text-xs text-gray-500">No students match the current filter.</td>
+                </tr>
+                <tr v-for="st in filteredStudents" :key="st.student">
+                  <td>
+                    <div class="font-semibold text-gray-900">{{ st.student_name }}</div>
+                    <div class="text-[11px] text-gray-400 font-mono">{{ st.student }}</div>
+                  </td>
+                  <td class="text-xs text-gray-700">{{ st.section || st.program || '—' }}</td>
+                  <td class="text-right text-xs font-medium text-gray-700 tabular-nums">₹{{ formatCurrency(st.total_billed) }}</td>
+                  <td class="text-right text-xs font-semibold text-emerald-700 tabular-nums">₹{{ formatCurrency(st.paid_amount) }}</td>
+                  <td class="text-right text-xs font-bold tabular-nums" :class="st.outstanding_amount > 0 ? 'text-rose-600' : 'text-gray-400'">
+                    ₹{{ formatCurrency(st.outstanding_amount) }}
+                  </td>
+                  <td class="text-center">
+                    <span class="odoo-pill" :class="studentFeeClass(st.fee_status)">
+                      {{ st.fee_status }}
+                    </span>
+                  </td>
+                  <td class="text-right">
+                    <button
+                      v-if="st.outstanding_amount > 0 && st.latest_invoice"
+                      type="button"
+                      @click="openRecordPayment({ name: st.latest_invoice, student_name: st.student_name, outstanding_amount: st.outstanding_amount })"
+                      class="odoo-btn-primary !py-1 !px-2.5 !text-[11px]"
+                    >
+                      Record Payment
+                    </button>
+                    <button
+                      v-else-if="st.latest_invoice"
+                      type="button"
+                      @click="openReceipt(st.latest_invoice)"
+                      class="rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      Receipt
+                    </button>
+                    <span v-else class="text-[11px] text-gray-400">—</span>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: FEE STRUCTURES & CATEGORIES -->
       <div v-if="activeTab === 'structures'" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
         <div class="lg:col-span-8 bg-white border border-slate-200/80 rounded-xl shadow-sm overflow-hidden">
           <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
@@ -183,7 +299,7 @@
                 </div>
                 <div class="flex items-center gap-3">
                   <span class="text-base font-bold text-slate-900">₹{{ formatCurrency(fs.total_amount) }}</span>
-                  <a :href="`/app/fee-structure/${fs.name}`" target="_blank" class="rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
+                  <a :href="`/desk/fee-structure/${fs.name}`" target="_blank" class="rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
                     Desk ↗
                   </a>
                 </div>
@@ -200,7 +316,7 @@
         <div class="lg:col-span-4 bg-white border border-slate-200/80 rounded-xl shadow-sm overflow-hidden h-fit">
           <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
             <h3 class="text-sm font-semibold text-slate-900">Fee Categories</h3>
-            <a href="/app/fee-category" target="_blank" class="text-[11px] font-semibold text-indigo-600 hover:underline">Desk ↗</a>
+            <a href="/desk/fee-category" target="_blank" class="text-[11px] font-semibold text-indigo-600 hover:underline">Desk ↗</a>
           </div>
           <div class="p-4 flex gap-2 border-b border-slate-100">
             <input v-model="newCategoryName" type="text" placeholder="e.g., Sports Fee" class="flex-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs" />
@@ -264,7 +380,7 @@
               </div>
               <div class="flex items-center gap-2.5">
                 <span class="rounded-full bg-emerald-50 text-emerald-700 px-2.5 py-0.5 text-[11px] font-semibold">{{ fsc.status }}</span>
-                <a :href="`/app/fee-schedule/${fsc.name}`" target="_blank" class="rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
+                <a :href="`/desk/fee-schedule/${fsc.name}`" target="_blank" class="rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
                   Desk ↗
                 </a>
               </div>
@@ -351,18 +467,20 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { portalCall } from '@/lib/api'
 import FeeReceiptModal from '@/components/FeeReceiptModal.vue'
 import OdooControlPanel from '@/components/odoo/OdooControlPanel.vue'
 
 const tabs = [
+  { id: 'students', label: 'Paid / Not Paid Students' },
   { id: 'invoices', label: 'Invoices & Collections' },
   { id: 'structures', label: 'Fee Structures & Categories' },
   { id: 'schedule', label: 'Generate Section Fees' },
 ]
 
-const activeTab = ref('invoices')
+const activeTab = ref('students')
+const studentStatusFilter = ref('All')
 const overview = ref({})
 const setup = ref({})
 const error = ref('')
@@ -390,6 +508,22 @@ function statusClass(st) {
   if (st === 'Overdue') return 'bg-rose-50 text-rose-700'
   return 'bg-amber-50 text-amber-700'
 }
+
+function studentFeeClass(st) {
+  if (st === 'Paid') return 'odoo-pill-success'
+  if (st === 'Overdue') return 'odoo-pill-danger'
+  if (st === 'Not Paid') return 'odoo-pill-warning'
+  return 'bg-gray-100 text-gray-600'
+}
+
+const filteredStudents = computed(() => {
+  const list = overview.value.students || []
+  if (studentStatusFilter.value === 'All') return list
+  if (studentStatusFilter.value === 'Paid') return list.filter((s) => s.is_paid)
+  if (studentStatusFilter.value === 'Overdue') return list.filter((s) => s.fee_status === 'Overdue')
+  if (studentStatusFilter.value === 'Not Paid') return list.filter((s) => !s.is_paid && s.fee_status !== 'No Invoice')
+  return list
+})
 
 async function loadOverview() {
   overview.value = await portalCall('get_finance_overview', { ...filters })

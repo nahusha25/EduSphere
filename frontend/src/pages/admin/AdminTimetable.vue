@@ -18,14 +18,24 @@
       :record-count="`${schedules.length} class(es)`"
     >
       <template #primary-action>
-        <button
-          type="button"
-          @click="openCreateModal({ date: weekStart, from_time: '09:00', to_time: '10:00' })"
-          class="odoo-btn-primary"
-        >
-          <Plus class="h-3.5 w-3.5" />
-          Schedule Class
-        </button>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            @click="openGenModal"
+            class="odoo-btn-secondary"
+          >
+            <CalendarRange class="h-3.5 w-3.5 text-[#017E84]" />
+            Generate Semester
+          </button>
+          <button
+            type="button"
+            @click="openCreateModal({ date: weekStart, from_time: '09:00', to_time: '10:00' })"
+            class="odoo-btn-primary"
+          >
+            <Plus class="h-3.5 w-3.5" />
+            Schedule Class
+          </button>
+        </div>
       </template>
 
       <template #filters>
@@ -73,12 +83,53 @@
       @saved="onScheduleMutated"
       @deleted="onScheduleMutated"
     />
+
+    <!-- Semester Timetable Generator Modal -->
+    <div v-if="genOpen" class="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+      <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-xl border border-[#DEE2E6]">
+        <h3 class="text-base font-bold text-gray-900">Generate Recurring Timetable</h3>
+        <p class="text-xs text-gray-500 mt-1">
+          Copies the Mon–Fri classes from the selected source week across the target date range (automatically skips weekends, holidays, existing classes, and exam conflicts).
+        </p>
+        <div class="mt-4 space-y-3 text-xs">
+          <div>
+            <label class="block font-semibold text-gray-600 mb-1">Section Scope</label>
+            <select v-model="genForm.student_group" class="odoo-input !text-xs">
+              <option value="All">All Sections</option>
+              <option v-for="s in options.sections" :key="s.name" :value="s.name">
+                {{ s.student_group_name }}
+              </option>
+            </select>
+          </div>
+          <div>
+            <label class="block font-semibold text-gray-600 mb-1">Source Week (Monday)</label>
+            <input v-model="genForm.source_week_start" type="date" class="odoo-input !text-xs" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block font-semibold text-gray-600 mb-1">Generate From</label>
+              <input v-model="genForm.target_start_date" type="date" class="odoo-input !text-xs" />
+            </div>
+            <div>
+              <label class="block font-semibold text-gray-600 mb-1">Generate Until</label>
+              <input v-model="genForm.target_end_date" type="date" class="odoo-input !text-xs" />
+            </div>
+          </div>
+        </div>
+        <div class="mt-5 flex justify-end gap-2">
+          <button type="button" @click="genOpen = false" class="odoo-btn-secondary">Cancel</button>
+          <button type="button" :disabled="generating" @click="runGenerateSemester" class="odoo-btn-primary">
+            {{ generating ? 'Generating...' : 'Generate Classes' }}
+          </button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
 import { onMounted, reactive, ref } from 'vue'
-import { Plus } from 'lucide-vue-next'
+import { CalendarRange, Plus } from 'lucide-vue-next'
 import { portalCall } from '@/lib/api'
 import TimetableCalendar from '@/components/TimetableCalendar.vue'
 import ScheduleClassModal from '@/components/ScheduleClassModal.vue'
@@ -106,6 +157,39 @@ const options = reactive({
 
 const modalOpen = ref(false)
 const modalData = ref({})
+const genOpen = ref(false)
+const generating = ref(false)
+const genForm = reactive({
+  source_week_start: '',
+  target_start_date: '',
+  target_end_date: '',
+  student_group: 'All',
+})
+
+function openGenModal() {
+  genForm.source_week_start = weekStart.value
+  genForm.target_start_date = addDays(weekStart.value, 7)
+  genForm.target_end_date = addDays(weekStart.value, 35)
+  genForm.student_group = filters.student_group || 'All'
+  genOpen.value = true
+}
+
+async function runGenerateSemester() {
+  generating.value = true
+  toast.msg = ''
+  try {
+    const res = await portalCall('generate_semester_timetable', { ...genForm })
+    genOpen.value = false
+    toast.type = 'success'
+    toast.msg = `Generated ${res.created} class(es) from ${res.start_date} to ${res.end_date} (${res.skipped} skipped, ${res.holidays_skipped} holiday day(s)).`
+    await loadTimetable()
+  } catch (err) {
+    toast.type = 'error'
+    toast.msg = err.message || 'Failed to generate timetable'
+  } finally {
+    generating.value = false
+  }
+}
 
 function getMondayStr(dt) {
   const d = new Date(Date.UTC(dt.getFullYear(), dt.getMonth(), dt.getDate()))

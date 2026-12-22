@@ -39,7 +39,7 @@
 
       <template #actions>
         <a
-          href="/app/education-settings"
+          href="/desk/education-settings"
           target="_blank"
           rel="noopener noreferrer"
           class="odoo-btn-secondary"
@@ -86,7 +86,7 @@
               <p class="text-[11px] text-gray-500">Changes immediately sync to the portal header and enrollment defaults.</p>
             </div>
             <a
-              href="/app/education-settings"
+              href="/desk/education-settings"
               target="_blank"
               class="text-xs font-semibold text-[#714B67] hover:underline"
             >
@@ -226,7 +226,7 @@
                       Edit
                     </button>
                     <a
-                      :href="`/app/academic-year/${encodeURIComponent(ay.name)}`"
+                      :href="`/desk/academic-year/${encodeURIComponent(ay.name)}`"
                       target="_blank"
                       class="text-[#714B67] hover:underline font-semibold text-xs"
                     >
@@ -287,7 +287,7 @@
                       Edit
                     </button>
                     <a
-                      :href="`/app/academic-term/${encodeURIComponent(at.name)}`"
+                      :href="`/desk/academic-term/${encodeURIComponent(at.name)}`"
                       target="_blank"
                       class="text-[#714B67] hover:underline font-semibold text-xs"
                     >
@@ -309,7 +309,7 @@
                 <h3 class="text-sm font-bold text-gray-900">Departments</h3>
                 <p class="text-[11px] text-gray-500">Used by Programs, Courses, and Instructors.</p>
               </div>
-              <a href="/app/department" target="_blank" class="text-xs font-semibold text-[#714B67] hover:underline">
+              <a href="/desk/department" target="_blank" class="text-xs font-semibold text-[#714B67] hover:underline">
                 Desk ↗
               </a>
             </div>
@@ -335,7 +335,7 @@
                   <div class="text-[11px] text-gray-400">{{ d.name }}</div>
                 </div>
                 <a
-                  :href="`/app/department/${encodeURIComponent(d.name)}`"
+                  :href="`/desk/department/${encodeURIComponent(d.name)}`"
                   target="_blank"
                   class="text-[#714B67] hover:underline font-semibold"
                 >
@@ -352,7 +352,7 @@
                 <h3 class="text-sm font-bold text-gray-900">Student Batch Names</h3>
                 <p class="text-[11px] text-gray-500">Used by Student Groups and Enrollments.</p>
               </div>
-              <a href="/app/student-batch-name" target="_blank" class="text-xs font-semibold text-[#714B67] hover:underline">
+              <a href="/desk/student-batch-name" target="_blank" class="text-xs font-semibold text-[#714B67] hover:underline">
                 Desk ↗
               </a>
             </div>
@@ -375,7 +375,7 @@
               >
                 <span class="font-semibold text-gray-900">{{ b.batch_name }}</span>
                 <a
-                  :href="`/app/student-batch-name/${encodeURIComponent(b.name)}`"
+                  :href="`/desk/student-batch-name/${encodeURIComponent(b.name)}`"
                   target="_blank"
                   class="text-[#714B67] hover:underline font-semibold"
                 >

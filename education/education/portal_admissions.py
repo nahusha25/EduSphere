@@ -352,7 +352,38 @@ def _enroll_applicant_impl(applicant_id: str, student_group: str, password: str 
         )
         sg_doc.save(ignore_permissions=True)
 
-    # 5. Update Student Applicant status to Admitted
+    # 5. Ensure Course Enrollment exists for every course in the Program Enrollment
+    for pc in pe.courses:
+        if not frappe.db.exists(
+            "Course Enrollment",
+            {"student": student_doc.name, "course": pc.course, "program_enrollment": pe.name},
+        ):
+            ce = frappe.get_doc(
+                {
+                    "doctype": "Course Enrollment",
+                    "program_enrollment": pe.name,
+                    "student": student_doc.name,
+                    "course": pc.course,
+                    "enrollment_date": today(),
+                }
+            )
+            ce.insert(ignore_permissions=True)
+
+    # 6. Auto-generate fee Sales Invoice from the program's submitted Fee Structure
+    fee_invoice = None
+    try:
+        from education.education.portal_fees import ensure_student_fee_invoice
+        fee_invoice = ensure_student_fee_invoice(
+            student_doc=student_doc,
+            program=applicant.program,
+            academic_year=applicant.academic_year,
+            academic_term=applicant.academic_term or sg_doc.academic_term,
+            student_group=sg_doc.name,
+        )
+    except Exception:
+        frappe.log_error(frappe.get_traceback(), "Auto Fee Invoice on Applicant Enrollment Failed")
+
+    # 7. Update Student Applicant status to Admitted
     applicant.reload()
     applicant.application_status = "Admitted"
     applicant.save(ignore_permissions=True)
@@ -367,4 +398,5 @@ def _enroll_applicant_impl(applicant_id: str, student_group: str, password: str 
         "user": email,
         "program_enrollment": pe.name,
         "student_group": sg_doc.name,
+        "fee_invoice": fee_invoice,
     }

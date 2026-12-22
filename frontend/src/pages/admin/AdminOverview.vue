@@ -25,7 +25,7 @@
           Record Payment
         </router-link>
         <a
-          href="/app/education"
+          href="/desk/education"
           target="_blank"
           rel="noopener noreferrer"
           class="odoo-btn-secondary"

@@ -4,7 +4,7 @@ import secrets
 
 import frappe
 from frappe import _
-from frappe.utils import flt, getdate, today
+from frappe.utils import add_days, flt, getdate, today
 
 
 MODE_MAP = {
@@ -77,8 +77,18 @@ def _get_student_program_section_map() -> dict[str, dict]:
             sec_by_student[r.student] = {"section": r.parent, "roll_number": r.group_roll_number}
 
     all_students = set(prog_by_student.keys()) | set(sec_by_student.keys())
+    name_by_student = {}
+    if all_students:
+        for s_row in frappe.get_all(
+            "Student",
+            filters={"name": ["in", list(all_students)]},
+            fields=["name", "student_name"],
+            order_by="name asc",
+        ):
+            name_by_student[s_row.name] = s_row.student_name or s_row.name
     return {
         st: {
+            "student_name": name_by_student.get(st, st),
             "program": prog_by_student.get(st, ""),
             "section": sec_by_student.get(st, {}).get("section", ""),
             "roll_number": sec_by_student.get(st, {}).get("roll_number", ""),
@@ -271,6 +281,96 @@ def get_finance_overview(
             }
         )
 
+    # Build per-student paid vs. not-paid summary across all active students
+    student_agg = {}
+    for st_id, info in st_map.items():
+        student_agg[st_id] = {
+            "student": st_id,
+            "student_name": info.get("student_name") or st_id,
+            "program": info.get("program", ""),
+            "section": info.get("section", ""),
+            "total_billed": 0.0,
+            "paid_amount": 0.0,
+            "outstanding_amount": 0.0,
+            "invoice_count": 0,
+            "paid_invoice_count": 0,
+            "unpaid_invoice_count": 0,
+            "overdue_invoice_count": 0,
+            "latest_invoice": "",
+            "due_date": "",
+        }
+
+    for inv in raw_invoices:
+        st_info = st_map.get(inv.student, {})
+        st_status = _invoice_status_label(inv, today_str)
+        grand = flt(inv.grand_total)
+        out_amt = flt(inv.outstanding_amount)
+        paid_amt = max(grand - out_amt, 0.0)
+        entry = student_agg.setdefault(
+            inv.student,
+            {
+                "student": inv.student,
+                "student_name": inv.customer_name or st_info.get("student_name") or inv.student,
+                "program": st_info.get("program", ""),
+                "section": st_info.get("section", ""),
+                "total_billed": 0.0,
+                "paid_amount": 0.0,
+                "outstanding_amount": 0.0,
+                "invoice_count": 0,
+                "paid_invoice_count": 0,
+                "unpaid_invoice_count": 0,
+                "overdue_invoice_count": 0,
+                "latest_invoice": "",
+                "due_date": "",
+            },
+        )
+        entry["total_billed"] += grand
+        entry["paid_amount"] += paid_amt
+        entry["outstanding_amount"] += out_amt
+        entry["invoice_count"] += 1
+        if (not entry.get("student_name") or entry["student_name"] == inv.student) and inv.customer_name:
+            entry["student_name"] = inv.customer_name
+        if st_status == "Paid":
+            entry["paid_invoice_count"] += 1
+        else:
+            entry["unpaid_invoice_count"] += 1
+            if st_status == "Overdue":
+                entry["overdue_invoice_count"] += 1
+        if not entry["latest_invoice"]:
+            entry["latest_invoice"] = inv.name
+            entry["due_date"] = str(inv.due_date or "")
+
+    paid_students_count = 0
+    unpaid_students_count = 0
+    student_fee_status = []
+    for entry in sorted(student_agg.values(), key=lambda x: (x["student_name"] or x["student"]).lower()):
+        if entry["invoice_count"] == 0:
+            fee_status = "No Invoice"
+            is_paid = False
+        elif entry["outstanding_amount"] <= 0.01:
+            fee_status = "Paid"
+            is_paid = True
+            paid_students_count += 1
+        elif entry["overdue_invoice_count"] > 0:
+            fee_status = "Overdue"
+            is_paid = False
+            unpaid_students_count += 1
+        else:
+            fee_status = "Not Paid"
+            is_paid = False
+            unpaid_students_count += 1
+
+        entry["fee_status"] = fee_status
+        entry["is_paid"] = is_paid
+
+        if program and program != "All" and entry["program"] != program:
+            continue
+        if student_group and student_group != "All" and entry["section"] != student_group:
+            continue
+        if q and q not in (entry["student_name"] or "").lower() and q not in (entry["student"] or "").lower() and q not in (entry["latest_invoice"] or "").lower():
+            continue
+        student_fee_status.append(entry)
+
     collection_pct = round((total_collected / total_billed) * 100.0, 1) if total_billed else 0.0
 
     return {
@@ -284,11 +384,14 @@ def get_finance_overview(
             "pending_count": pending_count,
             "overdue_count": overdue_count,
             "total_invoices": len(raw_invoices),
+            "paid_students_count": paid_students_count,
+            "unpaid_students_count": unpaid_students_count,
             "currency": "INR",
         },
         "program_breakdown": sorted(prog_stats.values(), key=lambda x: x["program"]),
         "section_breakdown": sorted(sec_stats.values(), key=lambda x: x["section"]),
         "invoices": filtered,
+        "students": student_fee_status,
     }
 
 
@@ -448,7 +551,27 @@ def create_fee_schedule_and_generate(
         frappe.throw(_("Student Group not found"))
 
     fs = frappe.get_doc("Fee Structure", fee_structure)
-    company, abbr, receivable, _ = _get_company_context()
+    # Always prefer the Fee Structure's own Company so accounts match (avoids stray test companies)
+    fallback_company, fallback_abbr, fallback_receivable, _ = _get_company_context()
+    company = (
+        frappe.db.get_value("Fee Structure", fs.name, "company")
+        or (
+            frappe.db.get_value("Account", fs.receivable_account, "company")
+            if fs.receivable_account
+            else None
+        )
+        or fallback_company
+    )
+    abbr = frappe.db.get_value("Company", company, "abbr") or fallback_abbr
+    receivable = (
+        fs.receivable_account
+        if (fs.receivable_account and frappe.db.get_value("Account", fs.receivable_account, "company") == company)
+        else (
+            frappe.db.get_value("Company", company, "default_receivable_account")
+            or frappe.db.get_value("Account", {"company": company, "account_type": "Receivable", "is_group": 0}, "name")
+            or fallback_receivable
+        )
+    )
     income_acc = (
         frappe.db.get_value("Company", company, "default_income_account")
         or frappe.db.get_value("Account", {"company": company, "account_type": "Income Account", "is_group": 0}, "name")
@@ -505,6 +628,146 @@ def create_fee_schedule_and_generate(
         "generated_count": len(draft_invoices),
         "invoice_names": draft_invoices,
     }
+
+
+def ensure_student_fee_invoice(
+    student_doc,
+    program: str,
+    academic_year: str,
+    academic_term: str | None = None,
+    student_group: str | None = None,
+) -> str | None:
+    """
+    Auto-provision a submitted ERPNext Sales Invoice from the matching Fee Structure
+    when a new student is enrolled so they appear immediately in Finance (Admin & Student).
+    Returns the Sales Invoice name if created/existing, or None if no Fee Structure exists.
+    """
+    # Skip if student already has a submitted Sales Invoice
+    existing = frappe.db.get_value(
+        "Sales Invoice",
+        {"student": student_doc.name, "docstatus": 1},
+        "name",
+        order_by="creation desc",
+    )
+    if existing:
+        return existing
+
+    fs_name = None
+    if academic_term:
+        fs_name = frappe.db.get_value(
+            "Fee Structure",
+            {"program": program, "academic_year": academic_year, "academic_term": academic_term, "docstatus": 1},
+            "name",
+            order_by="creation desc",
+        )
+    if not fs_name:
+        fs_name = frappe.db.get_value(
+            "Fee Structure",
+            {"program": program, "academic_year": academic_year, "docstatus": 1},
+            "name",
+            order_by="creation desc",
+        )
+    if not fs_name:
+        fs_name = frappe.db.get_value(
+            "Fee Structure",
+            {"program": program, "docstatus": 1},
+            "name",
+            order_by="creation desc",
+        )
+    if not fs_name:
+        return None
+
+    fs = frappe.get_doc("Fee Structure", fs_name)
+    if not fs.components:
+        return None
+
+    # Always prefer the Fee Structure's own Company so accounts match (avoids stray test companies)
+    fallback_company, fallback_abbr, fallback_receivable, _ = _get_company_context()
+    company = (
+        frappe.db.get_value("Fee Structure", fs.name, "company")
+        or (
+            frappe.db.get_value("Account", fs.receivable_account, "company")
+            if fs.receivable_account
+            else None
+        )
+        or fallback_company
+    )
+    abbr = frappe.db.get_value("Company", company, "abbr") or fallback_abbr
+    receivable = (
+        fs.receivable_account
+        if (fs.receivable_account and frappe.db.get_value("Account", fs.receivable_account, "company") == company)
+        else (
+            frappe.db.get_value("Company", company, "default_receivable_account")
+            or frappe.db.get_value("Account", {"company": company, "account_type": "Receivable", "is_group": 0}, "name")
+            or fallback_receivable
+        )
+    )
+    income_acc = (
+        frappe.db.get_value("Company", company, "default_income_account")
+        or frappe.db.get_value("Account", {"company": company, "account_type": "Income Account", "is_group": 0}, "name")
+        or f"Service - {abbr}"
+    )
+
+    with _as_admin():
+        # Ensure Customer is linked to Student
+        customer = getattr(student_doc, "customer", None) or frappe.db.get_value("Student", student_doc.name, "customer")
+        if not customer:
+            student_doc.reload()
+            if hasattr(student_doc, "create_customer"):
+                student_doc.create_customer()
+                student_doc.reload()
+            customer = getattr(student_doc, "customer", None) or frappe.db.get_value("Student", student_doc.name, "customer")
+        if not customer:
+            return None
+
+        # Match existing submitted Fee Schedule for reference if available
+        fee_schedule_ref = None
+        if student_group:
+            fsc_parents = frappe.get_all(
+                "Fee Schedule Student Group",
+                filters={"student_group": student_group, "parenttype": "Fee Schedule"},
+                pluck="parent",
+            )
+            if fsc_parents:
+                fee_schedule_ref = frappe.db.get_value(
+                    "Fee Schedule",
+                    {"name": ["in", fsc_parents], "fee_structure": fs.name, "docstatus": 1},
+                    "name",
+                    order_by="creation desc",
+                )
+
+        inv = frappe.new_doc("Sales Invoice")
+        inv.student = student_doc.name
+        inv.customer = customer
+        inv.company = company
+        inv.currency = frappe.db.get_value("Company", company, "default_currency") or "INR"
+        inv.debit_to = receivable
+        inv.posting_date = today()
+        inv.due_date = add_days(today(), 14)
+        inv.fee_schedule = fee_schedule_ref or None
+        for comp in fs.components:
+            item_code = comp.item or comp.fees_category
+            amt = flt(comp.amount)
+            if not item_code or amt <= 0:
+                continue
+            inv.append(
+                "items",
+                {
+                    "item_code": item_code,
+                    "item_name": comp.fees_category or item_code,
+                    "description": comp.fees_category or item_code,
+                    "qty": 1,
+                    "rate": amt,
+                    "income_account": income_acc,
+                },
+            )
+        if not inv.items:
+            return None
+        inv.set_missing_values()
+        inv.flags.ignore_permissions = True
+        inv.insert()
+        inv.submit()
+        return inv.name
 
 
 @frappe.whitelist(allow_guest=True)

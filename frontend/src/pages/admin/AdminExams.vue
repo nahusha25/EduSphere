@@ -114,7 +114,7 @@
                 <td class="px-5 py-3.5 text-right">
                   <div class="inline-flex items-center gap-2">
                     <a
-                      :href="`/app/assessment-plan/${p.name}`"
+                      :href="`/desk/assessment-plan/${p.name}`"
                       target="_blank"
                       class="rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
                     >
@@ -282,7 +282,7 @@
                   Edit
                 </button>
                 <a
-                  :href="`/app/grading-scale/${gs.name}`"
+                  :href="`/desk/grading-scale/${gs.name}`"
                   target="_blank"
                   class="rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
                 >
@@ -308,7 +308,7 @@
         <div class="bg-white border border-slate-200/80 rounded-xl shadow-sm overflow-hidden">
           <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
             <h3 class="text-sm font-semibold text-slate-900">Assessment Criteria</h3>
-            <a href="/app/assessment-criteria" target="_blank" class="text-[11px] font-semibold text-indigo-600 hover:underline">
+            <a href="/desk/assessment-criteria" target="_blank" class="text-[11px] font-semibold text-indigo-600 hover:underline">
               Open in Desk ↗
             </a>
           </div>
@@ -341,7 +341,7 @@
         <div class="bg-white border border-slate-200/80 rounded-xl shadow-sm overflow-hidden">
           <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
             <h3 class="text-sm font-semibold text-slate-900">Assessment Groups</h3>
-            <a href="/app/assessment-group" target="_blank" class="text-[11px] font-semibold text-indigo-600 hover:underline">
+            <a href="/desk/assessment-group" target="_blank" class="text-[11px] font-semibold text-indigo-600 hover:underline">
               Open in Desk ↗
             </a>
           </div>

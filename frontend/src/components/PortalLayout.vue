@@ -176,6 +176,14 @@
                 <Search class="h-4 w-4" />
                 <span>Command Palette (Ctrl+K)</span>
               </button>
+              <button
+                type="button"
+                @click="openChangePassword"
+                class="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-gray-700 hover:bg-[#F6EFF4] hover:text-[#714B67] transition text-left"
+              >
+                <KeyRound class="h-4 w-4" />
+                <span>Change Password</span>
+              </button>
               <a
                 v-if="auth.isAdmin"
                 href="/desk"
@@ -305,6 +313,37 @@
 
     <!-- Student ID Card Modal (accessible from User Menu) -->
     <StudentIdCardModal :card="studentIdCard" @close="studentIdCard = null" />
+
+    <!-- Change Password Modal (accessible from User Menu) -->
+    <div v-if="pwModalOpen" class="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 print:hidden">
+      <div class="bg-white rounded-xl max-w-sm w-full p-6 shadow-xl border border-[#DEE2E6]">
+        <h3 class="text-base font-bold text-gray-900">Change Password</h3>
+        <p class="text-xs text-gray-500 mt-1">Minimum 8 characters required.</p>
+        <form class="mt-4 space-y-3 text-xs" @submit.prevent="submitChangePassword">
+          <div>
+            <label class="block font-semibold text-gray-600 mb-1">Current Password</label>
+            <input v-model="pwForm.current_password" type="password" required class="odoo-input !text-xs" />
+          </div>
+          <div>
+            <label class="block font-semibold text-gray-600 mb-1">New Password</label>
+            <input v-model="pwForm.new_password" type="password" required minlength="8" class="odoo-input !text-xs" />
+          </div>
+          <div>
+            <label class="block font-semibold text-gray-600 mb-1">Confirm New Password</label>
+            <input v-model="pwForm.confirm_password" type="password" required minlength="8" class="odoo-input !text-xs" />
+          </div>
+          <div v-if="pwError" class="rounded-md bg-rose-50 border border-rose-200 px-3 py-2 text-xs text-rose-700">
+            {{ pwError }}
+          </div>
+          <div class="flex justify-end gap-2 pt-1">
+            <button type="button" @click="pwModalOpen = false" class="odoo-btn-secondary">Cancel</button>
+            <button type="submit" :disabled="pwSaving" class="odoo-btn-primary">
+              {{ pwSaving ? 'Updating...' : 'Update Password' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -335,6 +374,8 @@ import {
   Menu,
   X,
   CreditCard as IdCard,
+  History,
+  KeyRound,
 } from 'lucide-vue-next'
 
 const route = useRoute()
@@ -351,6 +392,38 @@ const userMenuRef = ref(null)
 const mobileMenuOpen = ref(false)
 const studentIdCard = ref(null)
 const avatarError = ref(false)
+const pwModalOpen = ref(false)
+const pwSaving = ref(false)
+const pwError = ref('')
+const pwForm = ref({ current_password: '', new_password: '', confirm_password: '' })
+
+function openChangePassword() {
+  userMenuOpen.value = false
+  pwError.value = ''
+  pwForm.value = { current_password: '', new_password: '', confirm_password: '' }
+  pwModalOpen.value = true
+}
+
+async function submitChangePassword() {
+  pwError.value = ''
+  if (pwForm.value.new_password !== pwForm.value.confirm_password) {
+    pwError.value = 'New passwords do not match.'
+    return
+  }
+  pwSaving.value = true
+  try {
+    await portalCall('change_password', {
+      current_password: pwForm.value.current_password,
+      new_password: pwForm.value.new_password,
+    })
+    pwModalOpen.value = false
+    toast.success('Password updated successfully.')
+  } catch (err) {
+    pwError.value = err.message || 'Unable to update password.'
+  } finally {
+    pwSaving.value = false
+  }
+}
 
 watch(
   () => auth.user?.image,
@@ -453,6 +526,15 @@ const navItems = computed(() => {
         tileClass: 'bg-amber-50 border-amber-200',
         iconClass: 'text-amber-700',
       },
+      {
+        label: 'Hall Ticket',
+        shortLabel: 'Hall Ticket',
+        description: 'Download exam admit card',
+        to: '/student/hall-ticket',
+        icon: FileText,
+        tileClass: 'bg-teal-50 border-teal-200',
+        iconClass: 'text-teal-700',
+      },
     ]
   }
   if (auth.isTeacher) {
@@ -501,6 +583,15 @@ const navItems = computed(() => {
         icon: GraduationCap,
         tileClass: 'bg-indigo-50 border-indigo-200',
         iconClass: 'text-indigo-700',
+      },
+      {
+        label: 'Activity Logs',
+        shortLabel: 'Logs',
+        description: 'History of your portal changes',
+        to: '/teacher/audit-logs',
+        icon: History,
+        tileClass: 'bg-slate-100 border-slate-200',
+        iconClass: 'text-slate-700',
       },
     ]
   }
@@ -560,6 +651,15 @@ const navItems = computed(() => {
       iconClass: 'text-amber-700',
     },
     {
+      label: 'Hall Tickets',
+      shortLabel: 'Hall Tickets',
+      description: 'Class-wise sessions, release & overrides',
+      to: '/admin/hall-tickets',
+      icon: FileText,
+      tileClass: 'bg-fuchsia-50 border-fuchsia-200',
+      iconClass: 'text-fuchsia-700',
+    },
+    {
       label: 'Fees & Finance',
       shortLabel: 'Finance',
       description: 'Invoices, collections & receipts',
@@ -576,6 +676,15 @@ const navItems = computed(() => {
       icon: Settings,
       tileClass: 'bg-slate-100 border-slate-200',
       iconClass: 'text-slate-700',
+    },
+    {
+      label: 'Audit Logs',
+      shortLabel: 'Logs',
+      description: 'Track teacher & admin changes',
+      to: '/admin/audit-logs',
+      icon: History,
+      tileClass: 'bg-rose-50 border-rose-200',
+      iconClass: 'text-rose-700',
     },
   ]
 })

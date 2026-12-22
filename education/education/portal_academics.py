@@ -910,6 +910,37 @@ def _create_student_direct_impl(
         )
         sg_doc.save(ignore_permissions=True)
 
+    # 5. Ensure Course Enrollment exists for every course in the Program Enrollment
+    for pc in pe.courses:
+        if not frappe.db.exists(
+            "Course Enrollment",
+            {"student": student_doc.name, "course": pc.course, "program_enrollment": pe.name},
+        ):
+            ce = frappe.get_doc(
+                {
+                    "doctype": "Course Enrollment",
+                    "program_enrollment": pe.name,
+                    "student": student_doc.name,
+                    "course": pc.course,
+                    "enrollment_date": today(),
+                }
+            )
+            ce.insert(ignore_permissions=True)
+
+    # 6. Auto-generate fee Sales Invoice from the program's submitted Fee Structure
+    fee_invoice = None
+    try:
+        from education.education.portal_fees import ensure_student_fee_invoice
+        fee_invoice = ensure_student_fee_invoice(
+            student_doc=student_doc,
+            program=program,
+            academic_year=ay,
+            academic_term=at or sg_doc.academic_term,
+            student_group=sg_doc.name,
+        )
+    except Exception:
+        frappe.log_error(frappe.get_traceback(), "Auto Fee Invoice on Direct Student Creation Failed")
+
     frappe.db.commit()
     return {
         "student": student_doc.name,
@@ -918,6 +949,7 @@ def _create_student_direct_impl(
         "program_enrollment": pe.name,
         "courses_count": len(pe.courses),
         "student_group": sg_doc.name,
+        "fee_invoice": fee_invoice,
     }
 
 
@@ -1207,7 +1239,7 @@ def get_academics_rooms():
     """Return all Rooms with room_name, room_number, seating_capacity, and Lab/Classroom badge."""
     _require_admin()
     rooms = frappe.get_all(
-        "Classroom",
+        "Room",
         fields=["name", "room_name", "room_number", "seating_capacity"],
         order_by="room_name asc",
     )
@@ -1229,8 +1261,8 @@ def save_room(
     if not room_name:
         frappe.throw(_("Room Name is required."))
 
-    if room_id and frappe.db.exists("Classroom", room_id):
-        doc = frappe.get_doc("Classroom", room_id)
+    if room_id and frappe.db.exists("Room", room_id):
+        doc = frappe.get_doc("Room", room_id)
         doc.room_name = room_name
         doc.room_number = (room_number or room_name).strip()
         doc.seating_capacity = int(seating_capacity or 30)
@@ -1238,7 +1270,7 @@ def save_room(
     else:
         doc = frappe.get_doc(
             {
-                "doctype": "Classroom",
+                "doctype": "Room",
                 "room_name": room_name,
                 "room_number": (room_number or room_name).strip(),
                 "seating_capacity": int(seating_capacity or 30),

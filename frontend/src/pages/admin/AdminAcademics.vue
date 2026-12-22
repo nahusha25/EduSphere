@@ -126,7 +126,7 @@
                 Edit
               </button>
               <a
-                :href="`/app/program/${encodeURIComponent(prog.name)}`"
+                :href="`/desk/program/${encodeURIComponent(prog.name)}`"
                 target="_blank"
                 class="font-semibold text-indigo-600 hover:text-indigo-800"
               >
@@ -215,7 +215,7 @@
               </div>
               <div class="flex items-center gap-2 shrink-0 text-[11px]">
                 <button type="button" @click="openCourseModal(c)" class="font-semibold text-slate-600 hover:text-slate-900">Edit</button>
-                <a :href="`/app/course/${encodeURIComponent(c.name)}`" target="_blank" class="font-semibold text-indigo-600 hover:text-indigo-800">Desk ↗</a>
+                <a :href="`/desk/course/${encodeURIComponent(c.name)}`" target="_blank" class="font-semibold text-indigo-600 hover:text-indigo-800">Desk ↗</a>
               </div>
             </div>
             <div class="flex flex-wrap gap-1 pt-1">
@@ -293,7 +293,7 @@
                 Edit Section
               </button>
               <a
-                :href="`/app/student-group/${encodeURIComponent(sec.name)}`"
+                :href="`/desk/student-group/${encodeURIComponent(sec.name)}`"
                 target="_blank"
                 class="font-semibold text-indigo-600 hover:text-indigo-800"
               >
@@ -394,7 +394,7 @@
                 Edit / Log
               </button>
               <a
-                :href="`/app/instructor/${encodeURIComponent(inst.name)}`"
+                :href="`/desk/instructor/${encodeURIComponent(inst.name)}`"
                 target="_blank"
                 class="font-semibold text-indigo-600 hover:text-indigo-800"
               >
@@ -676,7 +676,7 @@
             <h3 class="text-base font-bold text-slate-900">{{ rosterDrawer.section?.student_group_name }}</h3>
             <p class="text-xs text-slate-500">
               {{ rosterDrawer.section?.program }} · {{ rosterDrawer.section?.student_count }} students ·
-              <a :href="`/app/student-group/${encodeURIComponent(rosterDrawer.section?.name || '')}`" target="_blank" class="text-indigo-600 font-semibold">Open in Desk ↗</a>
+              <a :href="`/desk/student-group/${encodeURIComponent(rosterDrawer.section?.name || '')}`" target="_blank" class="text-indigo-600 font-semibold">Open in Desk ↗</a>
             </p>
           </div>
           <button type="button" @click="rosterDrawer.open = false" class="text-slate-400 hover:text-slate-600"><X class="h-5 w-5" /></button>
@@ -781,7 +781,7 @@
             </button>
             <a
               v-if="studentDrawer.data?.student"
-              :href="`/app/student/${encodeURIComponent(studentDrawer.data.student.name)}`"
+              :href="`/desk/student/${encodeURIComponent(studentDrawer.data.student.name)}`"
               target="_blank"
               class="odoo-btn-secondary !py-1 !px-2.5 !text-xs"
             >
@@ -1021,7 +1021,7 @@
             <h3 class="text-base font-bold text-slate-900">{{ instModal.instructor_id ? 'Edit Instructor & Log' : 'New Instructor' }}</h3>
             <a
               v-if="instModal.instructor_id"
-              :href="`/app/instructor/${encodeURIComponent(instModal.instructor_id)}`"
+              :href="`/desk/instructor/${encodeURIComponent(instModal.instructor_id)}`"
               target="_blank"
               class="text-xs font-semibold text-indigo-600 hover:text-indigo-800"
             >
