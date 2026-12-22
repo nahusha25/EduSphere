@@ -34,6 +34,12 @@ const routes = [
     component: () => import('@/pages/PublicApply.vue'),
     meta: { public: true },
   },
+  {
+    path: '/verify/hall-ticket',
+    name: 'HallTicketVerify',
+    component: () => import('@/pages/HallTicketVerify.vue'),
+    meta: { public: true },
+  },
 
   // Student Portal
   {
@@ -212,7 +218,7 @@ router.beforeEach(async (to) => {
   }
 
   if (to.meta?.public) {
-    if (to.path.startsWith('/login')) {
+    if (to.path.startsWith('/login') || to.path.startsWith('/verify/')) {
       return true
     }
     if (auth.isAuthenticated) {

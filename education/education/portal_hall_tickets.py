@@ -1,12 +1,16 @@
+import base64
 import contextlib
 import hashlib
+import hmac
 import html
 import json
 import re
 
 import frappe
 from frappe import _
-from frappe.utils import flt, now_datetime, today
+from frappe.rate_limiter import rate_limit
+from frappe.utils import flt, get_url, now_datetime, today
+from frappe.utils.password import get_encryption_key
 
 HT_PREFIX = "<!-- EDU-HALL-TICKET:"
 HT_RE = re.compile(r"^<!--\s*EDU-HALL-TICKET:(\{.*?\})\s*-->\s*", re.DOTALL)
@@ -305,9 +309,80 @@ def _hall_ticket_no(program: str, student_id: str) -> str:
     return f"HT-{program.upper()}-{suffix}"
 
 
-def _verify_code(program: str, student_id: str, academic_year: str) -> str:
-    raw = f"{_hall_ticket_no(program, student_id)}:{student_id}:{program}:{academic_year}"
-    return hashlib.sha256(raw.encode("utf-8")).hexdigest()[:12].upper()
+def _get_signing_secret() -> bytes:
+    """Return the server-side Frappe site encryption key as bytes. Never log or expose."""
+    key = get_encryption_key()
+    if not key:
+        frappe.throw(_("Site encryption key is not configured."))
+    return key.encode("utf-8") if isinstance(key, str) else bytes(key)
+
+
+def _sign_hall_ticket(student_id: str, program: str, academic_year: str) -> str:
+    """Return a 32-char lowercase hex HMAC-SHA256 signature for the hall ticket."""
+    msg = f"{student_id}:{program}:{academic_year}".encode("utf-8")
+    return hmac.new(_get_signing_secret(), msg, hashlib.sha256).hexdigest()[:32]
+
+
+def _make_verify_token(student_id: str, signature: str) -> str:
+    """Build a URL-safe token from base64url(student_id) and the HMAC signature."""
+    encoded_id = base64.urlsafe_b64encode(student_id.encode("utf-8")).decode("ascii").rstrip("=")
+    return f"{encoded_id}.{signature}"
+
+
+def _parse_verify_token(token: str) -> tuple[str, str] | None:
+    """Parse a verification token into (student_id, signature), or None if malformed."""
+    if not token or not isinstance(token, str) or "." not in token:
+        return None
+    parts = token.strip().split(".")
+    if len(parts) != 2:
+        return None
+    encoded_id, signature = parts
+    if not encoded_id or len(signature) < 32:
+        return None
+    try:
+        int(signature, 16)
+        padding = "=" * (-len(encoded_id) % 4)
+        student_id = base64.urlsafe_b64decode(encoded_id + padding).decode("utf-8")
+    except Exception:
+        return None
+    if not student_id:
+        return None
+    return student_id, signature.lower()
+
+
+def _build_verify_url(token: str) -> str:
+    """Return the full public verification URL for a hall ticket token."""
+    return get_url(f"/edu-portal/verify/hall-ticket?token={token}")
+
+
+def _verify_code(program: str, student_id: str, academic_year: str, signature: str | None = None) -> str:
+    """Derive the short printed verification code from the HMAC-SHA256 signature."""
+    sig = signature or _sign_hall_ticket(student_id, program, academic_year)
+    return sig[:12].upper()
+
+
+def _evaluate_eligibility(cfg: dict, fee: dict, att_pct: float, student_id: str) -> dict:
+    """Single source of truth for hall ticket release, fee, attendance, and override rules."""
+    min_att = flt(cfg.get("min_attendance_pct") or 75.0)
+    enforce_att = bool(cfg.get("enforce_attendance"))
+    att_ok = (not enforce_att) or (att_pct >= min_att)
+    fee_ok = bool(fee.get("is_paid")) or bool(cfg.get("allow_unpaid"))
+    allowed_set = set(cfg.get("allowed_unpaid_students") or [])
+    per_student_override = student_id in allowed_set
+    released = bool(cfg.get("released"))
+    eligible = per_student_override or (fee_ok and att_ok)
+    can_download = released and eligible
+    return {
+        "min_att": min_att,
+        "enforce_att": enforce_att,
+        "att_ok": att_ok,
+        "fee_ok": fee_ok,
+        "per_student_override": per_student_override,
+        "class_override": bool(cfg.get("allow_unpaid") and not fee.get("is_paid")),
+        "released": released,
+        "eligible": eligible,
+        "can_download": can_download,
+    }
 
 
 def _get_student_attendance_pct(student_id: str) -> tuple[float, int, int]:
@@ -348,9 +423,9 @@ def get_admin_hall_tickets():
     inst_name = company if "_Test" not in company else "Demo University"
 
     items = []
+    ay = settings.current_academic_year or "2026-27"
     for p in programs:
         cfg = _get_program_config(p.name)
-        allowed_set = set(cfg.get("allowed_unpaid_students") or [])
         students = _get_students_for_program(p.name)
         paid_count = 0
         unpaid_count = 0
@@ -359,31 +434,26 @@ def get_admin_hall_tickets():
 
         for st in students:
             att_pct, att_present, att_total = _get_student_attendance_pct(st["student"])
-            min_att = flt(cfg.get("min_attendance_pct") or 75.0)
-            enforce_att = bool(cfg.get("enforce_attendance"))
-            att_ok = (not enforce_att) or (att_pct >= min_att)
-            fee_ok = st["is_paid"] or bool(cfg.get("allow_unpaid"))
-            per_student_override = st["student"] in allowed_set
-            eligible = per_student_override or (fee_ok and att_ok)
-            can_download = bool(cfg.get("released")) and eligible
+            elig = _evaluate_eligibility(cfg, st, att_pct, st["student"])
+            sig = _sign_hall_ticket(st["student"], p.name, ay)
 
             st["attendance_pct"] = att_pct
             st["attendance_present"] = att_present
             st["attendance_total"] = att_total
-            st["attendance_ok"] = att_ok
-            st["admin_override"] = per_student_override
-            st["class_override"] = bool(cfg.get("allow_unpaid") and not st["is_paid"])
-            st["eligible"] = eligible
-            st["can_download"] = can_download
+            st["attendance_ok"] = elig["att_ok"]
+            st["admin_override"] = elig["per_student_override"]
+            st["class_override"] = elig["class_override"]
+            st["eligible"] = elig["eligible"]
+            st["can_download"] = elig["can_download"]
             st["hall_ticket_no"] = _hall_ticket_no(p.name, st["student"])
-            st["verify_code"] = _verify_code(p.name, st["student"], settings.current_academic_year or "2026-27")
+            st["verify_code"] = _verify_code(p.name, st["student"], ay, sig)
             if st["is_paid"]:
                 paid_count += 1
             else:
                 unpaid_count += 1
-            if per_student_override:
+            if elig["per_student_override"]:
                 override_count += 1
-            if eligible:
+            if elig["eligible"]:
                 eligible_count += 1
 
         items.append(
@@ -578,25 +648,17 @@ def get_student_hall_ticket():
     cfg = _get_program_config(program)
     fee = _get_student_fee_state(student_id)
     att_pct, att_present, att_total = _get_student_attendance_pct(student_id)
-    min_att = flt(cfg.get("min_attendance_pct") or 75.0)
-    enforce_att = bool(cfg.get("enforce_attendance"))
-    att_ok = (not enforce_att) or (att_pct >= min_att)
-    fee_ok = fee["is_paid"] or bool(cfg.get("allow_unpaid"))
-    allowed_set = set(cfg.get("allowed_unpaid_students") or [])
-    has_override = student_id in allowed_set
-    released = bool(cfg.get("released"))
-    can_download = released and (has_override or (fee_ok and att_ok))
+    elig = _evaluate_eligibility(cfg, fee, att_pct, student_id)
+    min_att = elig["min_att"]
+    enforce_att = elig["enforce_att"]
+    att_ok = elig["att_ok"]
+    fee_ok = elig["fee_ok"]
+    has_override = elig["per_student_override"]
+    released = elig["released"]
+    can_download = elig["can_download"]
 
-    roll_no = frappe.db.get_value(
-        "Student Group Student",
-        {"student": student_id, "active": 1, "parenttype": "Student Group"},
-        "group_roll_number",
-        order_by="creation desc",
-    )
     settings = frappe.get_single("Education Settings")
     ay = settings.current_academic_year or "2026-27"
-    company = frappe.db.get_default("company") or "Demo University"
-    inst_name = company if "_Test" not in company else "Demo University"
 
     blocked_reason = ""
     if not released:
@@ -618,24 +680,22 @@ def get_student_hall_ticket():
         blocked_reason = "fee"
         msg = "Your fees are pending. Please clear your dues (or contact Admin) to download your hall ticket."
 
-    return {
-        "status": status,
-        "blocked_reason": blocked_reason,
-        "message": msg,
-        "released": released,
-        "can_download": can_download,
-        "admin_override": has_override and (not fee["is_paid"] or not att_ok),
-        "fee": fee,
-        "attendance": {
-            "percentage": att_pct,
-            "present": att_present,
-            "total": att_total,
-            "min_required": min_att,
-            "enforced": enforce_att,
-        },
-        "ticket": {
+    ticket = None
+    if can_download:
+        roll_no = frappe.db.get_value(
+            "Student Group Student",
+            {"student": student_id, "active": 1, "parenttype": "Student Group"},
+            "group_roll_number",
+            order_by="creation desc",
+        )
+        company = frappe.db.get_default("company") or "Demo University"
+        inst_name = company if "_Test" not in company else "Demo University"
+        sig = _sign_hall_ticket(student_id, program, ay)
+        verify_token = _make_verify_token(student_id, sig)
+        ticket = {
             "hall_ticket_no": _hall_ticket_no(program, student_id),
-            "verify_code": _verify_code(program, student_id, ay),
+            "verify_code": _verify_code(program, student_id, ay, sig),
+            "verify_url": _build_verify_url(verify_token),
             "institution_name": inst_name,
             "academic_year": ay,
             "academic_term": settings.current_academic_term or "Fall 2026",
@@ -657,5 +717,85 @@ def get_student_hall_ticket():
             "exam_schedule": cfg.get("exam_schedule") or [],
             "fee_status": "Allowed by Admin" if (has_override and not fee["is_paid"]) else fee["fee_status"],
             "attendance_pct": att_pct,
+        }
+
+    return {
+        "status": status,
+        "blocked_reason": blocked_reason,
+        "message": msg,
+        "program": program,
+        "released": released,
+        "can_download": can_download,
+        "admin_override": has_override and (not fee["is_paid"] or not att_ok),
+        "fee": fee,
+        "attendance": {
+            "percentage": att_pct,
+            "present": att_present,
+            "total": att_total,
+            "min_required": min_att,
+            "enforced": enforce_att,
         },
+        "ticket": ticket,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Public Verification Endpoint
+# ---------------------------------------------------------------------------
+
+_INVALID_VERIFY_RESPONSE = {
+    "valid": False,
+    "message": "This hall ticket could not be verified.",
+}
+
+
+@frappe.whitelist(allow_guest=True)
+@rate_limit(limit=30, seconds=60)
+def verify_hall_ticket(token: str = ""):
+    """Publicly verify a signed hall ticket QR token without leaking private data."""
+    parsed = _parse_verify_token(token)
+    if not parsed:
+        return dict(_INVALID_VERIFY_RESPONSE)
+
+    student_id, provided_sig = parsed
+
+    with _as_admin():
+        student = frappe.db.get_value(
+            "Student",
+            student_id,
+            ["name", "student_name", "enabled"],
+            as_dict=True,
+        )
+        if not student or not student.enabled:
+            return dict(_INVALID_VERIFY_RESPONSE)
+
+        program = frappe.db.get_value(
+            "Program Enrollment",
+            {"student": student_id, "docstatus": 1},
+            "program",
+            order_by="creation desc",
+        )
+        if not program:
+            return dict(_INVALID_VERIFY_RESPONSE)
+
+        settings = frappe.get_single("Education Settings")
+        ay = settings.current_academic_year or "2026-27"
+        expected_sig = _sign_hall_ticket(student_id, program, ay)
+        if not hmac.compare_digest(provided_sig, expected_sig):
+            return dict(_INVALID_VERIFY_RESPONSE)
+
+        cfg = _get_program_config(program)
+        fee = _get_student_fee_state(student_id)
+        att_pct, _att_present, _att_total = _get_student_attendance_pct(student_id)
+        elig = _evaluate_eligibility(cfg, fee, att_pct, student_id)
+        if not elig["can_download"]:
+            return dict(_INVALID_VERIFY_RESPONSE)
+
+    return {
+        "valid": True,
+        "student_name": student.student_name or student_id,
+        "hall_ticket_no": _hall_ticket_no(program, student_id),
+        "program": program,
+        "exam_title": cfg.get("exam_title") or "",
+        "exam_schedule": cfg.get("exam_schedule") or [],
     }

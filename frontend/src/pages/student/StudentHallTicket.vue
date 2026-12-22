@@ -37,7 +37,7 @@
       </div>
       <h3 class="text-base font-bold text-gray-900">Hall Ticket Not Released Yet</h3>
       <p class="text-xs text-gray-600 max-w-md">
-        {{ payload.message }} Please check back after the Examination Cell releases hall tickets for your class ({{ payload.ticket?.program }}).
+        {{ payload.message }} Please check back after the Examination Cell releases hall tickets for your class ({{ payload.program || payload.ticket?.program }}).
       </p>
     </div>
 
@@ -202,20 +202,14 @@
           <div class="border-t border-gray-400 pt-2">Controller of Examinations</div>
         </div>
         <div class="flex flex-col items-center gap-1 shrink-0 border border-gray-200 rounded-lg p-2 bg-white">
-          <svg class="h-16 w-16" viewBox="0 0 11 11" shape-rendering="crispEdges">
-            <rect width="11" height="11" fill="#ffffff" />
-            <rect
-              v-for="(cell, idx) in qrCells"
-              :key="idx"
-              :x="cell.x"
-              :y="cell.y"
-              width="1"
-              height="1"
-              fill="#111827"
-            />
-          </svg>
+          <div
+            v-if="qrSvg"
+            class="hall-ticket-qr bg-white"
+            aria-label="Hall ticket verification QR code"
+            v-html="qrSvg"
+          ></div>
           <span class="text-[9px] font-mono font-bold tracking-wider text-gray-700">{{ ticket.verify_code }}</span>
-          <span class="text-[8px] uppercase tracking-widest text-gray-400">Verify Code</span>
+          <span class="text-[8px] uppercase tracking-widest text-gray-500">Scan to verify</span>
         </div>
       </div>
     </div>
@@ -223,7 +217,8 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import QRCode from 'qrcode'
 import { Banknote, Clock, GraduationCap, Lock, Printer } from 'lucide-vue-next'
 import { portalCall, resolveFileUrl } from '@/lib/api'
 
@@ -231,43 +226,37 @@ const payload = ref(null)
 const loading = ref(true)
 const error = ref('')
 const imgError = ref(false)
+const qrSvg = ref('')
 
 const ticket = computed(() => payload.value?.ticket || null)
 
-const qrCells = computed(() => {
-  const code = ticket.value?.verify_code || ticket.value?.hall_ticket_no || 'EDU000'
-  const cells = []
-  // 3 finder corners (3x3 frames)
-  const corners = [
-    [0, 0],
-    [8, 0],
-    [0, 8],
-  ]
-  for (const [cx, cy] of corners) {
-    for (let dx = 0; dx < 3; dx++) {
-      for (let dy = 0; dy < 3; dy++) {
-        cells.push({ x: cx + dx, y: cy + dy })
-      }
-    }
+async function renderQrCode(url) {
+  if (!url) {
+    qrSvg.value = ''
+    return
   }
-  // Deterministic data modules from verify_code
-  let seed = 0
-  for (let i = 0; i < code.length; i++) {
-    seed = (seed * 31 + code.charCodeAt(i)) >>> 0
+  try {
+    qrSvg.value = await QRCode.toString(url, {
+      type: 'svg',
+      errorCorrectionLevel: 'M',
+      margin: 4,
+      color: {
+        dark: '#111827',
+        light: '#ffffff',
+      },
+    })
+  } catch {
+    qrSvg.value = ''
   }
-  for (let y = 0; y < 11; y++) {
-    for (let x = 0; x < 11; x++) {
-      const inCorner =
-        (x < 4 && y < 4) || (x > 6 && y < 4) || (x < 4 && y > 6)
-      if (inCorner) continue
-      seed = (seed * 1664525 + 1013904223) >>> 0
-      if ((seed & 1) === 1) {
-        cells.push({ x, y })
-      }
-    }
-  }
-  return cells
-})
+}
+
+watch(
+  () => ticket.value?.verify_url,
+  (url) => {
+    renderQrCode(url)
+  },
+  { immediate: true }
+)
 
 const initials = computed(() => {
   const name = ticket.value?.student_name || 'S'
@@ -295,3 +284,13 @@ onMounted(async () => {
   }
 })
 </script>
+
+<style scoped>
+.hall-ticket-qr :deep(svg) {
+  display: block;
+  width: 32mm;
+  height: 32mm;
+  min-width: 30mm;
+  min-height: 30mm;
+}
+</style>

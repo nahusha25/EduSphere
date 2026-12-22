@@ -781,6 +781,7 @@ from education.education.portal_hall_tickets import (  # noqa: E402, F401
     release_hall_ticket,
     save_hall_ticket_config,
     set_student_hall_ticket_override,
+    verify_hall_ticket,
 )
 
 # Automatically audit-log every mutating teacher & admin portal endpoint
