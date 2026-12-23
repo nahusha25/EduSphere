@@ -329,7 +329,7 @@ def _make_verify_token(student_id: str, signature: str) -> str:
     return f"{encoded_id}.{signature}"
 
 
-def _parse_verify_token(token: str) -> tuple[str, str] | None:
+def _parse_verify_token(token: str | None) -> tuple[str, str] | None:
     """Parse a verification token into (student_id, signature), or None if malformed."""
     if not token or not isinstance(token, str) or "." not in token:
         return None
@@ -751,7 +751,7 @@ _INVALID_VERIFY_RESPONSE = {
 
 @frappe.whitelist(allow_guest=True)
 @rate_limit(limit=30, seconds=60)
-def verify_hall_ticket(token: str = ""):
+def verify_hall_ticket(token: str | None = ""):
     """Publicly verify a signed hall ticket QR token without leaking private data."""
     parsed = _parse_verify_token(token)
     if not parsed:
