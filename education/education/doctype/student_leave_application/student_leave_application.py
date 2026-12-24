@@ -31,9 +31,7 @@ class StudentLeaveApplication(Document):
         data = frappe.db.sql(
             """select name from `tabStudent Leave Application`
 			where
-				((%(from_date)s > from_date and %(from_date)s < to_date) or
-				(%(to_date)s > from_date and %(to_date)s < to_date) or
-				(%(from_date)s <= from_date and %(to_date)s >= to_date)) and
+				%(from_date)s <= to_date and %(to_date)s >= from_date and
 				name != %(name)s and student = %(student)s and docstatus < 2
 		""",
             {
@@ -80,9 +78,11 @@ class StudentLeaveApplication(Document):
             if is_holiday(holiday_list, date):
                 continue
 
-            attendance = frappe.db.exists(
+            # A day can hold one record per class, so update all of them
+            attendance = frappe.get_all(
                 "Student Attendance",
-                {"student": self.student, "date": date, "docstatus": ("!=", 2)},
+                filters={"student": self.student, "date": date, "docstatus": ("!=", 2)},
+                pluck="name",
             )
 
             status = "Present" if self.mark_as_present else "Leave"
@@ -91,7 +91,8 @@ class StudentLeaveApplication(Document):
                 values = dict()
                 values["status"] = status
                 values["leave_application"] = self.name
-                frappe.db.set_value("Student Attendance", attendance, values)
+                for name in attendance:
+                    frappe.db.set_value("Student Attendance", name, values)
             else:
                 # make a new attendance record
                 doc = frappe.new_doc("Student Attendance")

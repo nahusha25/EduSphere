@@ -46,6 +46,12 @@ def _split_full_name(full_name: str) -> tuple[str, str]:
     return first_name, last_name
 
 
+def _user_roles(user: str) -> set[str]:
+    return set(
+        frappe.get_all("Has Role", filters={"parent": user, "parenttype": "User"}, pluck="role")
+    )
+
+
 def _resolve_instructor_user(doc) -> str | None:
     """Find the User account linked to an Instructor via Employee or Instructor role + name."""
     if doc.employee and frappe.db.exists("Employee", doc.employee):
@@ -75,12 +81,19 @@ def _resolve_instructor_user(doc) -> str | None:
         if matched:
             return matched[0]
 
-    return frappe.db.get_value(
+    # Names are not unique. Never hand the Instructor role to a student or an admin
+    # just because they share the instructor's name.
+    for user in frappe.get_all(
         "User",
-        {"full_name": doc.instructor_name},
-        "name",
+        filters={"full_name": doc.instructor_name},
+        pluck="name",
         order_by="modified desc",
-    )
+    ):
+        if user not in ("Administrator", "Guest") and not _user_roles(user).intersection(
+            {"Student", "Guardian", "System Manager", "Education Manager", "Academics User"}
+        ):
+            return user
+    return None
 
 
 def _resolve_user_instructor(user_doc) -> str | None:
@@ -100,6 +113,10 @@ def _resolve_user_instructor(user_doc) -> str | None:
         )
         if inst:
             return inst
+
+    # Matching by name is only safe for people who are actually instructors
+    if not any(r.role == "Instructor" for r in user_doc.get("roles") or []):
+        return None
 
     prev = user_doc.get_doc_before_save() if hasattr(user_doc, "get_doc_before_save") else None
     candidate_names = [n for n in [user_doc.full_name, prev.full_name if prev else None] if n]

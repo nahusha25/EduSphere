@@ -174,6 +174,7 @@ def generate_fees(fee_schedule):
     create_so = frappe.db.get_single_value("Education Settings", "create_so")
     total_records = sum([int(d.total_students) for d in doc.student_groups])
     created_records = 0
+    err_msg = None
 
     if not total_records:
         frappe.throw(_("Please setup Students under Student Groups"))
@@ -200,7 +201,10 @@ def generate_fees(fee_schedule):
                 error = True
                 err_msg = (
                     frappe.local.message_log
-                    and "\n\n".join(frappe.local.message_log)
+                    and "\n\n".join(
+                        cstr(m.get("message") if isinstance(m, dict) else m)
+                        for m in frappe.local.message_log
+                    )
                     or cstr(e)
                 )
 
@@ -223,6 +227,7 @@ def generate_fees(fee_schedule):
         {"progress": 100, "reload": 1},
         user=frappe.session.user,
     )
+    return err_msg if error else None
 
 
 def create_sales_invoice(fee_schedule, student_id, create_sales_order=False):

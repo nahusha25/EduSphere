@@ -262,7 +262,16 @@ def save_grading_scale(
         existing = frappe.get_doc("Grading Scale", target_name)
         if existing.docstatus == 1:
             existing.flags.ignore_permissions = True
-            existing.cancel()
+            try:
+                existing.cancel()
+            except frappe.LinkExistsError:
+                frappe.clear_messages()
+                frappe.throw(
+                    _(
+                        "Grading Scale {0} is already used by exams, so it cannot be changed. "
+                        "Save it under a new name instead."
+                    ).format(existing.name)
+                )
             doc = frappe.new_doc("Grading Scale")
             doc.grading_scale_name = gs_name
             doc.amended_from = existing.name
@@ -1371,12 +1380,18 @@ def promote_students_batch(
     enr_date = str(getdate(enrollment_date)) if enrollment_date else today()
     created_enrollments = []
     skipped_students = []
+    promoted_students = []
 
     target_sg_doc = None
     existing_sg_members = set()
     if target_student_group and target_student_group != "Keep Existing":
         if frappe.db.exists("Student Group", target_student_group):
             target_sg_doc = frappe.get_doc("Student Group", target_student_group)
+            # A returning student may still have an inactive row here; it is replaced below
+            promoting = {i.get("student") if isinstance(i, dict) else i for i in students}
+            target_sg_doc.students = [
+                s for s in target_sg_doc.students if s.active or s.student not in promoting
+            ]
             existing_sg_members = {s.student for s in target_sg_doc.students}
 
     with _as_admin():
@@ -1398,6 +1413,7 @@ def promote_students_batch(
                 skipped_students.append(st_id)
                 continue
 
+            promoted_students.append(st_id)
             st_name = frappe.db.get_value("Student", st_id, "student_name") or st_id
             pe = frappe.new_doc("Program Enrollment")
             pe.student = st_id
@@ -1437,6 +1453,19 @@ def promote_students_batch(
         if target_sg_doc and created_enrollments:
             target_sg_doc.flags.ignore_permissions = True
             target_sg_doc.save()
+
+            # They have moved on, so take them off the rosters of their previous sections
+            frappe.db.set_value(
+                "Student Group Student",
+                {
+                    "student": ["in", promoted_students],
+                    "parenttype": "Student Group",
+                    "parent": ["!=", target_sg_doc.name],
+                },
+                "active",
+                0,
+                update_modified=False,
+            )
 
     return {
         "created_count": len(created_enrollments),

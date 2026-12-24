@@ -69,6 +69,14 @@ def _default_session_for_program(program: str) -> tuple[str, str, str]:
     return "Morning", "09:30", "12:30"
 
 
+def _institution_name() -> str:
+    """Same school name as the rest of the portal."""
+    return (
+        frappe.db.get_single_value("Education Settings", "school_college_name_abbreviation")
+        or "Demo University"
+    )
+
+
 def _note_title(program: str) -> str:
     return f"EDU-HALL-TICKET::{program}"
 
@@ -363,7 +371,7 @@ def _verify_code(program: str, student_id: str, academic_year: str, signature: s
 
 def _evaluate_eligibility(cfg: dict, fee: dict, att_pct: float, student_id: str) -> dict:
     """Single source of truth for hall ticket release, fee, attendance, and override rules."""
-    min_att = flt(cfg.get("min_attendance_pct") or 75.0)
+    min_att = flt(75.0 if cfg.get("min_attendance_pct") is None else cfg["min_attendance_pct"])
     enforce_att = bool(cfg.get("enforce_attendance"))
     att_ok = (not enforce_att) or (att_pct >= min_att)
     fee_ok = bool(fee.get("is_paid")) or bool(cfg.get("allow_unpaid"))
@@ -419,8 +427,7 @@ def get_admin_hall_tickets():
         order_by="name asc",
     )
     settings = frappe.get_single("Education Settings")
-    company = frappe.db.get_default("company") or "Demo University"
-    inst_name = company if "_Test" not in company else "Demo University"
+    inst_name = _institution_name()
 
     items = []
     ay = settings.current_academic_year or "2026-27"
@@ -688,8 +695,7 @@ def get_student_hall_ticket():
             "group_roll_number",
             order_by="creation desc",
         )
-        company = frappe.db.get_default("company") or "Demo University"
-        inst_name = company if "_Test" not in company else "Demo University"
+        inst_name = _institution_name()
         sig = _sign_hall_ticket(student_id, program, ay)
         verify_token = _make_verify_token(student_id, sig)
         ticket = {

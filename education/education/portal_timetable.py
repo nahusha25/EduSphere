@@ -2,7 +2,7 @@ from datetime import timedelta
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, getdate, nowdate
+from frappe.utils import add_days, getdate, nowdate, strip_html
 
 
 def _fmt_time(t) -> str:
@@ -182,8 +182,10 @@ def get_timetable(
             ex_filters["student_group"] = student_group
         if instructor and instructor != "All":
             cs_filters["instructor"] = instructor
+            ex_filters["examiner"] = instructor
         if room and room != "All":
             cs_filters["room"] = room
+            ex_filters["room"] = room
     else:
         frappe.throw(_("Unauthorized role"), exc=frappe.PermissionError)
 
@@ -231,6 +233,8 @@ def get_timetable(
                         "student_group": ["in", sched_groups],
                         "date": ["between", [w_start, w_end]],
                         "course_schedule": ["in", ["", None]],
+                        # Records created by an approved leave do not mean the class was marked
+                        "leave_application": ["is", "not set"],
                         "docstatus": ["<", 2],
                     },
                     fields=["student_group", "date"],
@@ -564,7 +568,7 @@ def generate_semester_timetable(
     ctx = _require_role("admin")
     src_mon, src_sun = _week_bounds(source_week_start)
     if not target_start_date:
-        target_start_date = str(src_mon + timedelta(days=7))
+        target_start_date = str(add_days(src_mon, 7))
     if not target_end_date:
         settings = frappe.get_single("Education Settings")
         term_end = (
@@ -572,7 +576,7 @@ def generate_semester_timetable(
             if settings.current_academic_term
             else None
         )
-        target_end_date = str(term_end or (src_mon + timedelta(days=28)))
+        target_end_date = str(term_end or add_days(src_mon, 28))
 
     start_dt = getdate(target_start_date)
     end_dt = getdate(target_end_date)
@@ -610,10 +614,12 @@ def generate_semester_timetable(
         if wd < 5:
             by_weekday.setdefault(wd, []).append(r)
 
+    from education.education.portal_fees import get_school_company
+
     # Load holiday dates safely if a default Holiday List exists
     holiday_dates = set()
     try:
-        hl_name = frappe.db.get_value("Company", frappe.db.get_default("company"), "default_holiday_list")
+        hl_name = frappe.db.get_value("Company", get_school_company(), "default_holiday_list")
         if not hl_name:
             hl_list = frappe.get_all("Holiday List", limit_page_length=1, pluck="name", order_by="creation desc")
             hl_name = hl_list[0] if hl_list else None
@@ -630,6 +636,7 @@ def generate_semester_timetable(
     created = 0
     skipped = 0
     holidays_skipped = 0
+    skip_reason = ""
     prev_user = frappe.session.user
     frappe.set_user(ctx["user"])
     try:
@@ -668,7 +675,10 @@ def generate_semester_timetable(
                                 }
                             ).insert(ignore_permissions=True)
                             created += 1
-                        except Exception:
+                        except Exception as e:
+                            # Counted rather than raised, so one clash does not stop the run
+                            skip_reason = skip_reason or strip_html(str(e))
+                            frappe.clear_messages()
                             skipped += 1
             cursor += timedelta(days=1)
         frappe.db.commit()
@@ -678,6 +688,7 @@ def generate_semester_timetable(
     return {
         "created": created,
         "skipped": skipped,
+        "skip_reason": skip_reason,
         "holidays_skipped": holidays_skipped,
         "start_date": str(start_dt),
         "end_date": str(end_dt),

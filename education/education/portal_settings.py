@@ -256,8 +256,9 @@ def save_department(department_name: str):
     if not department_name:
         frappe.throw(_("Department Name is required."))
 
-    companies = frappe.get_all("Company", pluck="name")
-    company = companies[0] if companies else None
+    from education.education.portal_fees import get_school_company
+
+    company = get_school_company()
     if frappe.db.exists("Department", {"department_name": department_name}):
         frappe.throw(_("Department '{0}' already exists.").format(department_name))
 

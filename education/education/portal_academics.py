@@ -2,7 +2,7 @@ import json
 
 import frappe
 from frappe import _
-from frappe.utils import add_days, getdate, nowdate, today
+from frappe.utils import add_days, flt, getdate, nowdate, today
 
 
 def _require_admin():
@@ -16,6 +16,26 @@ def _current_week_bounds():
     monday = add_days(d, -d.weekday())
     friday = add_days(monday, 4)
     return str(monday), str(friday)
+
+
+PORTAL_STAFF_ROLES = {"System Manager", "Education Manager", "Academics User"}
+
+
+def ensure_email_available_for(email: str, role: str):
+    """Refuse to reuse the login of someone with a different portal role.
+
+    Reusing it would reset that person's password and change which portal they land in.
+    """
+    if email.lower() in ("administrator", "guest"):
+        frappe.throw(_("{0} is a reserved account.").format(email))
+    if not frappe.db.exists("User", email):
+        return
+    roles = set(frappe.get_all("Has Role", filters={"parent": email, "parenttype": "User"}, pluck="role"))
+    other_role = "Instructor" if role == "Student" else "Student"
+    if role not in roles and roles.intersection(PORTAL_STAFF_ROLES | {other_role}):
+        frappe.throw(
+            _("{0} already belongs to another portal account. Please use a different email address.").format(email)
+        )
 
 
 def _parse_json_list(val):
@@ -522,6 +542,8 @@ def update_section_roster(
             frappe.throw(_("Student '{0}' not found.").format(add_student))
         if any(s.student == add_student and s.active for s in sg_doc.students):
             frappe.throw(_("Student is already in this section."))
+        # A student who left earlier may still have an inactive row; replace it
+        sg_doc.students = [s for s in sg_doc.students if s.student != add_student]
         st_name = frappe.db.get_value("Student", add_student, "student_name")
         next_roll = max([s.group_roll_number or 0 for s in sg_doc.students], default=0) + 1
         sg_doc.append(
@@ -743,7 +765,8 @@ def get_student_detail(student_id: str):
         "section": section or "",
         "attendance": {
             "present": present_att,
-            "absent": total_att - present_att,
+            "absent": sum(1 for a in att_rows if a.status == "Absent"),
+            "leave": sum(1 for a in att_rows if a.status == "Leave"),
             "total": total_att,
             "percentage": att_pct,
         },
@@ -823,6 +846,7 @@ def _create_student_direct_impl(
 
     if frappe.db.exists("Student", {"student_email_id": email}):
         frappe.throw(_("A student with email {0} already exists.").format(email))
+    ensure_email_available_for(email, "Student")
 
     settings = frappe.get_single("Education Settings")
     ay = (academic_year or "").strip() or settings.current_academic_year or "2026-27"
@@ -931,6 +955,8 @@ def _create_student_direct_impl(
     fee_invoice = None
     try:
         from education.education.portal_fees import ensure_student_fee_invoice
+
+        frappe.db.savepoint("auto_fee_invoice")
         fee_invoice = ensure_student_fee_invoice(
             student_doc=student_doc,
             program=program,
@@ -939,6 +965,9 @@ def _create_student_direct_impl(
             student_group=sg_doc.name,
         )
     except Exception:
+        # Keep the enrollment, but drop any half-created invoice
+        frappe.db.rollback(save_point="auto_fee_invoice")
+        frappe.clear_messages()
         frappe.log_error(frappe.get_traceback(), "Auto Fee Invoice on Direct Student Creation Failed")
 
     frappe.db.commit()
@@ -966,6 +995,45 @@ def update_student_direct(
 ):
     """Update Student profile fields and optionally transfer/update their Student Group."""
     _require_admin()
+    # Saving a Student also saves the linked Customer, which a Guest request may not do
+    prev_user = frappe.session.user
+    frappe.set_user("Administrator")
+    try:
+        return _update_student_direct_impl(
+            student_id=student_id,
+            first_name=first_name,
+            last_name=last_name,
+            student_mobile_number=student_mobile_number,
+            gender=gender,
+            date_of_birth=date_of_birth,
+            enabled=enabled,
+            student_group=student_group,
+        )
+    finally:
+        frappe.set_user(prev_user)
+
+
+def _set_membership_active(student_id: str, active: int):
+    """Keep section rosters in step with Student.enabled; a disabled member blocks saving the section."""
+    frappe.db.set_value(
+        "Student Group Student",
+        {"student": student_id, "parenttype": "Student Group"},
+        "active",
+        active,
+        update_modified=False,
+    )
+
+
+def _update_student_direct_impl(
+    student_id: str,
+    first_name: str,
+    last_name: str = "",
+    student_mobile_number: str = "",
+    gender: str = "",
+    date_of_birth: str = "",
+    enabled: int = 1,
+    student_group: str | None = None,
+):
     if not frappe.db.exists("Student", student_id):
         frappe.throw(_("Student '{0}' not found.").format(student_id))
 
@@ -975,6 +1043,7 @@ def update_student_direct(
         frappe.throw(_("First Name is required."))
 
     st = frappe.get_doc("Student", student_id)
+    was_enabled = int(st.enabled or 0)
     st.first_name = first_name
     st.last_name = last_name
     st.student_mobile_number = (student_mobile_number or "").strip()
@@ -989,6 +1058,9 @@ def update_student_direct(
         u.last_name = last_name
         u.enabled = st.enabled
         u.save(ignore_permissions=True)
+
+    if int(st.enabled) != was_enabled:
+        _set_membership_active(student_id, int(st.enabled))
 
     if student_group is not None:
         target_sg = (student_group or "").strip()
@@ -1015,7 +1087,7 @@ def update_student_direct(
                         "student": student_id,
                         "student_name": st.student_name,
                         "group_roll_number": next_roll,
-                        "active": 1,
+                        "active": int(st.enabled),
                     },
                 )
                 new_doc.save(ignore_permissions=True)
@@ -1130,7 +1202,7 @@ def save_instructor(
     instructor_name: str,
     instructor_id: str | None = None,
     department: str | None = None,
-    status: str = "Active",
+    status: str | None = None,
     gender: str | None = None,
     email: str | None = None,
     password: str | None = None,
@@ -1143,12 +1215,16 @@ def save_instructor(
         frappe.throw(_("Instructor Name is required."))
 
     parsed_logs = _parse_json_list(instructor_log)
+    clean_email = (email or "").strip().lower()
+    if clean_email:
+        ensure_email_available_for(clean_email, "Instructor")
 
     if instructor_id and frappe.db.exists("Instructor", instructor_id):
         doc = frappe.get_doc("Instructor", instructor_id)
         doc.instructor_name = instructor_name
         doc.department = department or None
-        doc.status = status if status in ("Active", "Left") else "Active"
+        if status in ("Active", "Left"):
+            doc.status = status
         doc.gender = gender or None if (not gender or frappe.db.exists("Gender", gender)) else doc.gender
     else:
         doc = frappe.get_doc(
@@ -1199,8 +1275,8 @@ def save_instructor(
                     sg_doc.append("instructors", {"instructor": doc.name})
                     sg_doc.save(ignore_permissions=True)
 
-    clean_email = (email or "").strip().lower()
     if clean_email:
+        user_enabled = 1 if doc.status == "Active" else 0
         parts = instructor_name.split(" ", 1)
         fn = parts[0]
         ln = parts[1] if len(parts) > 1 else ""
@@ -1208,7 +1284,7 @@ def save_instructor(
             u = frappe.get_doc("User", clean_email)
             u.first_name = fn
             u.last_name = ln
-            u.enabled = 1
+            u.enabled = user_enabled
             if not any(r.role == "Instructor" for r in u.roles):
                 u.append("roles", {"role": "Instructor"})
             if password:
@@ -1221,7 +1297,7 @@ def save_instructor(
                     "email": clean_email,
                     "first_name": fn,
                     "last_name": ln,
-                    "enabled": 1,
+                    "enabled": user_enabled,
                     "user_type": "Website User",
                     "send_welcome_email": 0,
                     "new_password": password or "Demo@1234",

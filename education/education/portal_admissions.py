@@ -1,6 +1,7 @@
 import frappe
 from frappe import _
-from frappe.utils import today
+from frappe.rate_limiter import rate_limit
+from frappe.utils import today, validate_email_address
 
 
 def _require_admin():
@@ -59,6 +60,7 @@ def get_admission_options():
 
 
 @frappe.whitelist(allow_guest=True)
+@rate_limit(limit=20, seconds=3600)
 def submit_public_application(
     first_name: str,
     last_name: str = "",
@@ -79,6 +81,9 @@ def submit_public_application(
 
     if not first_name or not email or not program or not academic_year:
         frappe.throw(_("First Name, Email, Program, and Academic Year are required."))
+
+    if not validate_email_address(email):
+        frappe.throw(_("Please enter a valid email address."))
 
     if not frappe.db.exists("Program", program):
         frappe.throw(_("Selected Program '{0}' does not exist.").format(program))
@@ -131,6 +136,39 @@ def submit_public_application(
         "academic_term": doc.academic_term,
         "application_status": doc.application_status,
         "application_date": str(doc.application_date),
+    }
+
+
+@frappe.whitelist(allow_guest=True)
+@rate_limit(limit=30, seconds=600)
+def track_application(application_id: str, email: str):
+    """Public status lookup. Needs the matching email, and never says which of the two was wrong."""
+    row = frappe.db.get_value(
+        "Student Applicant",
+        {
+            "name": (application_id or "").strip(),
+            "student_email_id": (email or "").strip().lower(),
+        },
+        ["name", "title", "program", "academic_year", "application_date", "application_status"],
+        as_dict=True,
+    )
+    if not row:
+        frappe.throw(_("No application matches that Application ID and email address."))
+
+    next_steps = {
+        "Applied": _("Your application is waiting for review by the admissions office."),
+        "Approved": _("Your application is approved. The admissions office will complete your enrollment."),
+        "Admitted": _("You are enrolled. Sign in to the student portal with your registered email."),
+        "Rejected": _("Your application was not accepted. Contact the admissions office for details."),
+    }
+    return {
+        "name": row.name,
+        "applicant_name": row.title,
+        "program": row.program,
+        "academic_year": row.academic_year,
+        "application_date": str(row.application_date or ""),
+        "application_status": row.application_status,
+        "message": next_steps.get(row.application_status, ""),
     }
 
 
@@ -210,6 +248,7 @@ def get_admissions_list(status: str | None = None, search: str | None = None):
         "applicants": filtered,
         "counts": counts,
         "sections_by_program": sections_by_program,
+        "programs": frappe.get_all("Program", pluck="name", order_by="program_name asc"),
     }
 
 
@@ -271,6 +310,9 @@ def _enroll_applicant_impl(applicant_id: str, student_group: str, password: str 
     if not email:
         frappe.throw(_("Applicant does not have an email address."))
 
+    from education.education.portal_academics import ensure_email_available_for
+
+    ensure_email_available_for(email, "Student")
     pwd = (password or "").strip() or "Demo@1234"
 
     # 1. Create or update Frappe User with Student role (portal-only)
@@ -373,6 +415,8 @@ def _enroll_applicant_impl(applicant_id: str, student_group: str, password: str 
     fee_invoice = None
     try:
         from education.education.portal_fees import ensure_student_fee_invoice
+
+        frappe.db.savepoint("auto_fee_invoice")
         fee_invoice = ensure_student_fee_invoice(
             student_doc=student_doc,
             program=applicant.program,
@@ -381,6 +425,9 @@ def _enroll_applicant_impl(applicant_id: str, student_group: str, password: str 
             student_group=sg_doc.name,
         )
     except Exception:
+        # Keep the enrollment, but drop any half-created invoice
+        frappe.db.rollback(save_point="auto_fee_invoice")
+        frappe.clear_messages()
         frappe.log_error(frappe.get_traceback(), "Auto Fee Invoice on Applicant Enrollment Failed")
 
     # 7. Update Student Applicant status to Admitted

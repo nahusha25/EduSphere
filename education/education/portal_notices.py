@@ -15,6 +15,23 @@ DEPT_TO_PROGRAM = {
 }
 
 
+def get_teacher_programs(ctx: dict) -> list[str]:
+    """Programs run by the teacher's department.
+
+    Department ids carry the company suffix ("Computer Applications - DU"), so match on the
+    plain department name.
+    """
+    dept = ctx.get("program") or ""
+    if not dept:
+        return []
+    dept_name = frappe.db.get_value("Department", dept, "department_name") or dept
+    programs = set(frappe.get_all("Program", filters={"department": dept}, pluck="name"))
+    mapped = DEPT_TO_PROGRAM.get(dept_name, dept_name)
+    if frappe.db.exists("Program", mapped):
+        programs.add(mapped)
+    return sorted(programs)
+
+
 @contextlib.contextmanager
 def _as_admin():
     prev_user = frappe.session.user
@@ -64,11 +81,7 @@ def get_notices():
             allowed_audiences.add(ctx["program"])
     elif role == "teacher":
         allowed_audiences = {"All", "Teachers"}
-        dept = ctx.get("program") or ""
-        if dept in DEPT_TO_PROGRAM:
-            allowed_audiences.add(DEPT_TO_PROGRAM[dept])
-        elif dept:
-            allowed_audiences.add(dept)
+        allowed_audiences.update(get_teacher_programs(ctx))
 
     out = []
     for n in notes:
@@ -111,10 +124,7 @@ def create_notice(
         frappe.throw(_("Title and Message are required"))
 
     if role == "teacher":
-        teacher_prog = DEPT_TO_PROGRAM.get(ctx.get("program") or "", ctx.get("program") or "")
-        allowed = {"Students"}
-        if teacher_prog:
-            allowed.add(teacher_prog)
+        allowed = {"Students", *get_teacher_programs(ctx)}
         if audience not in allowed:
             frappe.throw(
                 _("Faculty can only post notices to Students or their own department"),
@@ -153,7 +163,8 @@ def delete_notice(name: str):
     from education.education.portal_api import _require_role
 
     _require_role("admin")
-    if not name or not frappe.db.exists("Note", name):
+    # Notes also store other data (hall ticket settings, personal notes), so only delete notices
+    if not name or NOTICE_PREFIX not in (frappe.db.get_value("Note", name, "content") or ""):
         frappe.throw(_("Notice not found"))
 
     with _as_admin():

@@ -30,8 +30,23 @@ def _as_admin():
         frappe.set_user(prev_user)
 
 
-def _get_company_context() -> tuple[str, str, str, str]:
-    company = frappe.defaults.get_global_default("company") or frappe.db.get_value("Company", {}, "name")
+def get_school_company() -> str | None:
+    """Company that carries the school's accounts.
+
+    A site can hold unrelated companies, so without a default company use the one the
+    school already bills from rather than whichever company was edited last.
+    """
+    return (
+        frappe.defaults.get_global_default("company")
+        or frappe.db.get_value(
+            "Fee Structure", {"docstatus": 1, "company": ["is", "set"]}, "company", order_by="creation desc"
+        )
+        or frappe.db.get_value("Company", {}, "name", order_by="creation asc")
+    )
+
+
+def _get_company_context(company: str | None = None) -> tuple[str, str, str, str]:
+    company = company or get_school_company()
     abbr = frappe.db.get_value("Company", company, "abbr") or "DU"
     receivable = (
         frappe.db.get_value("Company", company, "default_receivable_account")
@@ -134,6 +149,8 @@ def _get_linked_payment_entries(invoice_names: list[str]) -> dict[str, list[dict
                 "allocated_amount": flt(r.allocated_amount),
             }
         )
+    for payments in out.values():
+        payments.sort(key=lambda p: (p["posting_date"], p["name"]), reverse=True)
     return out
 
 
@@ -142,17 +159,20 @@ def _create_and_submit_payment_entry(
     payment_method: str,
     reference_no: str,
     payment_date: str | None = None,
+    amount: float | None = None,
 ) -> dict:
     from erpnext.accounts.doctype.payment_entry.payment_entry import get_payment_entry
 
-    _, _, _, default_paid_to = _get_company_context()
+    # The receiving account must belong to the company that raised the invoice
+    invoice_company = frappe.db.get_value("Sales Invoice", invoice_name, "company")
+    default_paid_to = _get_company_context(invoice_company)[3]
     ref_date = str(getdate(payment_date)) if payment_date else today()
     mop = MODE_MAP.get(payment_method, "Cash")
     if not frappe.db.exists("Mode of Payment", mop):
         mop = "Cash" if frappe.db.exists("Mode of Payment", "Cash") else None
 
     with _as_admin():
-        pe = get_payment_entry("Sales Invoice", invoice_name)
+        pe = get_payment_entry("Sales Invoice", invoice_name, party_amount=amount)
         pe.paid_to = default_paid_to
         if mop:
             pe.mode_of_payment = mop
@@ -298,6 +318,8 @@ def get_finance_overview(
             "overdue_invoice_count": 0,
             "latest_invoice": "",
             "due_date": "",
+            "payable_invoice": "",
+            "payable_amount": 0.0,
         }
 
     for inv in raw_invoices:
@@ -322,6 +344,8 @@ def get_finance_overview(
                 "overdue_invoice_count": 0,
                 "latest_invoice": "",
                 "due_date": "",
+                "payable_invoice": "",
+                "payable_amount": 0.0,
             },
         )
         entry["total_billed"] += grand
@@ -336,6 +360,10 @@ def get_finance_overview(
             entry["unpaid_invoice_count"] += 1
             if st_status == "Overdue":
                 entry["overdue_invoice_count"] += 1
+        # Rows arrive newest first, so the last unpaid one seen is the oldest: collect that first
+        if out_amt > 0:
+            entry["payable_invoice"] = inv.name
+            entry["payable_amount"] = out_amt
         if not entry["latest_invoice"]:
             entry["latest_invoice"] = inv.name
             entry["due_date"] = str(inv.due_date or "")
@@ -400,7 +428,7 @@ def get_fee_setup():
     """Return Fee Categories, Fee Structures, Fee Schedules, and configuration options."""
     from education.education.portal_api import _require_role
     _require_role("admin")
-    company, _, receivable, _ = _get_company_context()
+    company, _abbr, receivable, _paid_to = _get_company_context()
 
     categories = frappe.get_all("Fee Category", fields=["name", "category_name", "description"], order_by="category_name asc")
 
@@ -502,7 +530,7 @@ def save_fee_structure(
     if not program or not academic_year or not components:
         frappe.throw(_("Program, Academic Year, and at least one Fee Component are required"))
 
-    company, _, receivable, _ = _get_company_context()
+    company, _abbr, receivable, _paid_to = _get_company_context()
 
     with _as_admin():
         doc = frappe.new_doc("Fee Structure")
@@ -543,6 +571,8 @@ def create_fee_schedule_and_generate(
     """Create & submit a native Fee Schedule for a section and generate submitted Sales Invoices."""
     from education.education.portal_api import _require_role
     _require_role("admin")
+    from education.education.doctype.fee_schedule.fee_schedule import generate_fees
+
     if not fee_structure or not student_group or not due_date:
         frappe.throw(_("Fee Structure, Section, and Due Date are required"))
     if not frappe.db.exists("Fee Structure", fee_structure):
@@ -551,8 +581,37 @@ def create_fee_schedule_and_generate(
         frappe.throw(_("Student Group not found"))
 
     fs = frappe.get_doc("Fee Structure", fee_structure)
+    if fs.docstatus != 1:
+        frappe.throw(_("Fee Structure {0} is not submitted").format(fs.name))
+
+    section_program = frappe.db.get_value("Student Group", student_group, "program")
+    if section_program and section_program != fs.program:
+        frappe.throw(
+            _("Fee Structure {0} is for {1}, but section {2} belongs to {3}").format(
+                fs.name, fs.program, student_group, section_program
+            )
+        )
+
+    existing_schedules = frappe.get_all(
+        "Fee Schedule",
+        filters=[
+            ["Fee Schedule", "fee_structure", "=", fs.name],
+            ["Fee Schedule", "docstatus", "=", 1],
+            ["Fee Schedule Student Group", "student_group", "=", student_group],
+        ],
+        pluck="name",
+    )
+    if existing_schedules and frappe.db.exists(
+        "Sales Invoice", {"fee_schedule": ["in", existing_schedules], "docstatus": 1}
+    ):
+        frappe.throw(
+            _("Section {0} has already been billed for this Fee Structure ({1})").format(
+                student_group, existing_schedules[0]
+            )
+        )
+
     # Always prefer the Fee Structure's own Company so accounts match (avoids stray test companies)
-    fallback_company, fallback_abbr, fallback_receivable, _ = _get_company_context()
+    fallback_company, fallback_abbr, fallback_receivable, _paid_to = _get_company_context()
     company = (
         frappe.db.get_value("Fee Structure", fs.name, "company")
         or (
@@ -610,7 +669,11 @@ def create_fee_schedule_and_generate(
         fsched.flags.ignore_permissions = True
         fsched.insert()
         fsched.submit()
-        fsched.create_fees()
+        # Run in this request: create_fees() queues sections above 10 students in the
+        # background, and their invoices would then stay in draft.
+        error = generate_fees(fsched.name)
+        if error:
+            frappe.throw(_("Could not generate invoices: {0}").format(error))
 
         # Submit draft Sales Invoices created for this Fee Schedule
         draft_invoices = frappe.get_all(
@@ -618,16 +681,41 @@ def create_fee_schedule_and_generate(
             filters={"fee_schedule": fsched.name, "docstatus": 0},
             pluck="name",
         )
-        for inv_name in draft_invoices:
+        already_billed = []
+        for inv_name in list(draft_invoices):
             inv = frappe.get_doc("Sales Invoice", inv_name)
+            # Students enrolled individually were billed for this structure at enrollment
+            if frappe.db.exists(
+                "Sales Invoice",
+                {"student": inv.student, "docstatus": 1, "remarks": _enrollment_remark(fs.name)},
+            ):
+                frappe.delete_doc("Sales Invoice", inv_name, ignore_permissions=True)
+                draft_invoices.remove(inv_name)
+                already_billed.append(inv.student)
+                continue
             inv.flags.ignore_permissions = True
             inv.submit()
 
+        if not draft_invoices:
+            frappe.throw(
+                _("Every student in {0} is already billed for this Fee Structure").format(student_group)
+                if already_billed
+                else _("No students in {0} are enrolled for {1}").format(
+                    student_group, " ".join(filter(None, [fs.academic_year, fs.academic_term]))
+                )
+            )
+
     return {
         "fee_schedule": fsched.name,
+        "already_billed_count": len(already_billed),
         "generated_count": len(draft_invoices),
         "invoice_names": draft_invoices,
     }
+
+
+def _enrollment_remark(fee_structure: str) -> str:
+    """Marks invoices raised at enrollment, so section billing can recognise them."""
+    return f"Billed at enrollment for {fee_structure}"
 
 
 def ensure_student_fee_invoice(
@@ -682,7 +770,7 @@ def ensure_student_fee_invoice(
         return None
 
     # Always prefer the Fee Structure's own Company so accounts match (avoids stray test companies)
-    fallback_company, fallback_abbr, fallback_receivable, _ = _get_company_context()
+    fallback_company, fallback_abbr, fallback_receivable, _paid_to = _get_company_context()
     company = (
         frappe.db.get_value("Fee Structure", fs.name, "company")
         or (
@@ -745,6 +833,7 @@ def ensure_student_fee_invoice(
         inv.posting_date = today()
         inv.due_date = add_days(today(), 14)
         inv.fee_schedule = fee_schedule_ref or None
+        inv.remarks = _enrollment_remark(fs.name)
         for comp in fs.components:
             item_code = comp.item or comp.fees_category
             amt = flt(comp.amount)
@@ -776,6 +865,7 @@ def record_admin_payment(
     payment_method: str = "Cash",
     reference_no: str | None = None,
     payment_date: str | None = None,
+    amount: float | str | None = None,
 ):
     """Admin records a manual payment against a Pending/Overdue Sales Invoice via ERPNext Payment Entry."""
     from education.education.portal_api import _require_role
@@ -788,12 +878,24 @@ def record_admin_payment(
         frappe.throw(_("Sales Invoice must be submitted before recording payment"))
     if flt(inv.outstanding_amount) <= 0:
         frappe.throw(_("This invoice is already fully paid"))
+    if payment_date and getdate(payment_date) > getdate(today()):
+        frappe.throw(_("Payment date cannot be in the future"))
+
+    # Blank means the full balance; a smaller amount is recorded as an instalment
+    outstanding = flt(inv.outstanding_amount)
+    pay_amount = outstanding if amount in (None, "") else flt(amount, 2)
+    if pay_amount <= 0:
+        frappe.throw(_("Payment amount must be greater than zero"))
+    if pay_amount > outstanding:
+        frappe.throw(_("Payment amount cannot exceed the balance of {0}").format(outstanding))
 
     ref = (reference_no or "").strip() or f"ADMIN-{payment_method.upper().replace(' ', '')}-{secrets.token_hex(3).upper()}"
-    pe_info = _create_and_submit_payment_entry(invoice_name, payment_method, ref, payment_date)
+    pe_info = _create_and_submit_payment_entry(invoice_name, payment_method, ref, payment_date, pay_amount)
+    balance = flt(frappe.db.get_value("Sales Invoice", invoice_name, "outstanding_amount"))
     return {
         "invoice_name": invoice_name,
-        "status": "Paid",
+        "status": "Paid" if balance <= 0 else "Partially Paid",
+        "outstanding_amount": balance,
         **pe_info,
     }
 
@@ -979,6 +1081,7 @@ def get_fee_receipt(invoice_name: str):
             "section": st_info.get("section", ""),
         },
         "items": items,
+        "payments": pe_list,
         "grand_total": flt(inv.grand_total),
         "amount_paid": max(flt(inv.grand_total) - flt(inv.outstanding_amount), 0.0),
         "outstanding_amount": flt(inv.outstanding_amount),
@@ -1027,7 +1130,9 @@ def get_student_id_card(student_id: str | None = None):
     return {
         "institution_name": edu.school_college_name_abbreviation or "Demo University",
         "academic_year": edu.current_academic_year or "2026-27",
-        "valid_thru": "2027-05-31",
+        "valid_thru": str(
+            frappe.db.get_value("Academic Year", edu.current_academic_year, "year_end_date") or ""
+        ),
         "student_id": student.name,
         "student_name": student.student_name,
         "email": student.student_email_id or "",

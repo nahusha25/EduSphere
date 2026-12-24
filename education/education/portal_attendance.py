@@ -61,11 +61,16 @@ def _is_holiday_safe(target_date: str) -> bool:
         return False
 
 
-def _ensure_teacher_section_access(ctx: dict, student_group: str):
+def _ensure_teacher_section_access(ctx: dict, student_group: str, course_schedule: str | None = None):
     if ctx["role"] == "admin":
         return
     if ctx["role"] != "teacher":
         frappe.throw(_("Access denied"), exc=frappe.PermissionError)
+    # A teacher may always open the classes they are scheduled to teach
+    if course_schedule and (
+        frappe.db.get_value("Course Schedule", course_schedule, "instructor") == ctx["profile_id"]
+    ):
+        return
     allowed = _get_teacher_sections(ctx["profile_id"])
     if student_group not in allowed:
         frappe.throw(
@@ -139,12 +144,14 @@ def get_teacher_attendance_options(date: str | None = None, schedule: str | None
             as_dict=True,
         )
         if cs:
-            _ensure_teacher_section_access(ctx, cs.student_group)
+            _ensure_teacher_section_access(ctx, cs.student_group, cs.name)
             target_date = str(cs.schedule_date)
             selected_schedule = cs
 
     if ctx["role"] == "teacher":
         sg_names = _get_teacher_sections(ctx["profile_id"])
+        if selected_schedule and selected_schedule.student_group not in sg_names:
+            sg_names.append(selected_schedule.student_group)
     else:
         sg_names = frappe.get_all("Student Group", pluck="name", order_by="student_group_name asc")
 
@@ -190,6 +197,8 @@ def get_teacher_attendance_options(date: str | None = None, schedule: str | None
                     "student_group": ["in", schedule_groups],
                     "date": target_date,
                     "course_schedule": ["in", ["", None]],
+                    # Records created by an approved leave do not mean the class was marked
+                    "leave_application": ["is", "not set"],
                     "docstatus": ["<", 2],
                 },
                 pluck="student_group",
@@ -245,7 +254,7 @@ def get_attendance_roster(
     if not resolved_group:
         frappe.throw(_("Student Group is required"))
 
-    _ensure_teacher_section_access(ctx, resolved_group)
+    _ensure_teacher_section_access(ctx, resolved_group, course_schedule)
 
     sg_students = frappe.get_all(
         "Student Group Student",
@@ -298,7 +307,7 @@ def get_attendance_roster(
     for s in sg_students:
         existing = existing_map.get(s.student)
         approved_leave = leave_map.get(s.student)
-        if existing and existing.docstatus == 1:
+        if existing and existing.docstatus == 1 and not existing.leave_application:
             submitted_count += 1
         default_status = (
             existing.status
@@ -334,6 +343,7 @@ def get_attendance_roster(
         "is_frozen": is_frozen,
         "freeze_date": freeze_date,
         "is_holiday": _is_holiday_safe(target_date),
+        "is_future": getdate(target_date) > getdate(today()),
         "roster": roster,
     }
 
@@ -371,7 +381,7 @@ def mark_batch_attendance(
     if not resolved_group:
         frappe.throw(_("Student Group is required"))
 
-    _ensure_teacher_section_access(ctx, resolved_group)
+    _ensure_teacher_section_access(ctx, resolved_group, course_schedule)
 
     is_frozen, freeze_date = _is_date_frozen(target_date)
     if is_frozen:
@@ -380,6 +390,9 @@ def mark_batch_attendance(
                 freeze_date, target_date
             )
         )
+
+    if getdate(target_date) > getdate(today()):
+        frappe.throw(_("Attendance cannot be marked for a future date ({0}).").format(target_date))
 
     if _is_holiday_safe(target_date):
         frappe.throw(_("Attendance cannot be marked for {0} as it is a holiday.").format(target_date))
