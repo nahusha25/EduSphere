@@ -155,11 +155,11 @@
               </div>
               <div>
                 <label class="block font-semibold text-gray-600 mb-1">Start Time</label>
-                <input v-model="form.start_time" type="time" class="odoo-input !text-xs" />
+                <input v-model="form.start_time" type="time" @change="moveScheduleToSession" class="odoo-input !text-xs" />
               </div>
               <div>
                 <label class="block font-semibold text-gray-600 mb-1">End Time</label>
-                <input v-model="form.end_time" type="time" class="odoo-input !text-xs" />
+                <input v-model="form.end_time" type="time" @change="moveScheduleToSession" class="odoo-input !text-xs" />
               </div>
             </div>
             <div>
@@ -378,6 +378,7 @@ function syncFormFromActive() {
   form.venue = cfg.venue || 'Main Examination Block'
   form.instructionsText = (cfg.instructions || []).join('\n')
   form.exam_schedule = (cfg.exam_schedule || []).map((r) => ({ ...r }))
+  sessionSlot = slotLabel(form.start_time, form.end_time)
 }
 
 function selectProgram(prog) {
@@ -393,10 +394,25 @@ function applyDefaultSessionTime() {
     form.start_time = '09:30'
     form.end_time = '12:30'
   }
+  moveScheduleToSession()
+}
+
+const slotLabel = (start, end) => `${format12h(start)} – ${format12h(end)}`
+const STANDARD_SLOTS = [slotLabel('09:30', '12:30'), slotLabel('13:30', '16:30')]
+let sessionSlot = ''
+
+// Exam rows on the session's own time move with it. Times typed by hand stay as they are.
+function moveScheduleToSession() {
+  if (!form.start_time || !form.end_time) return
+  const slot = slotLabel(form.start_time, form.end_time)
+  for (const row of form.exam_schedule) {
+    if (!row.time_slot || row.time_slot === sessionSlot || STANDARD_SLOTS.includes(row.time_slot)) row.time_slot = slot
+  }
+  sessionSlot = slot
 }
 
 function addScheduleRow() {
-  const slot = `${format12h(form.start_time)} – ${format12h(form.end_time)}`
+  const slot = slotLabel(form.start_time, form.end_time)
   form.exam_schedule.push({ course: '', date: '', time_slot: slot, room: 'Main Exam Hall' })
 }
 
