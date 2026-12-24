@@ -1,15 +1,65 @@
 <template>
-  <div class="flex flex-col h-screen w-screen overflow-hidden bg-[#F5F6F8] print:h-auto print:overflow-visible print:bg-white">
-    <!-- Odoo 17/18 Deep Plum Top Navbar -->
-    <header class="h-12 bg-[#714B67] text-white shrink-0 border-b border-[#5D3D55] px-3 sm:px-4 flex items-center justify-between gap-2 z-30 print:hidden">
-      <!-- Left: 9-Dot Launcher + Brand + Horizontal Module Links -->
-      <div class="flex items-center gap-1.5 min-w-0">
+  <div class="flex h-screen w-screen overflow-hidden bg-canvas print:h-auto print:block print:overflow-visible print:bg-white">
+    <!-- Sidebar (desktop) -->
+    <aside class="hidden lg:flex w-[252px] shrink-0 flex-col sidebar text-white print:hidden">
+      <router-link :to="homePath" class="flex items-center gap-3 px-5 pt-5 pb-6">
+        <div class="h-9 w-9 rounded-xl bg-gold text-navy flex items-center justify-center shrink-0">
+          <GraduationCap class="h-5 w-5" />
+        </div>
+        <div class="min-w-0">
+          <div class="font-display text-lg font-bold truncate">{{ auth.schoolInfo?.name || 'Demo University' }}</div>
+          <div class="text-2xs text-indigo-200">{{ roleLabel }}</div>
+        </div>
+      </router-link>
+
+      <nav class="flex-1 overflow-y-auto no-scrollbar px-3 pb-4 space-y-0.5" aria-label="Main">
+        <router-link
+          v-for="item in navItems"
+          :key="item.to"
+          :to="item.to"
+          class="group flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors"
+          :class="isActive(item.to) ? 'bg-white text-navy font-semibold' : 'text-indigo-100 hover:bg-white/10 hover:text-white'"
+          :aria-current="isActive(item.to) ? 'page' : undefined"
+        >
+          <component
+            :is="item.icon"
+            class="h-[18px] w-[18px] shrink-0"
+            :class="isActive(item.to) ? 'text-brand' : 'text-indigo-300 group-hover:text-white'"
+          />
+          <span class="truncate">{{ item.label }}</span>
+        </router-link>
+      </nav>
+
+      <div class="mx-3 mb-4 rounded-xl bg-white/10 px-4 py-3">
+        <div class="text-2xs text-indigo-200">Current term</div>
+        <div class="mt-0.5 text-sm font-semibold">
+          {{ auth.schoolInfo?.academic_term_label || auth.schoolInfo?.academic_term }}
+        </div>
+        <div class="text-2xs text-indigo-200 tabular-nums">{{ auth.schoolInfo?.academic_year }}</div>
+      </div>
+    </aside>
+
+    <div class="flex min-w-0 flex-1 flex-col print:block">
+    <!-- Top bar -->
+    <header class="h-16 bg-white shrink-0 border-b border-line px-3 sm:px-6 flex items-center justify-between gap-2 z-30 print:hidden">
+      <div class="flex items-center gap-1.5 sm:gap-2.5 min-w-0">
+        <button
+          type="button"
+          @click="mobileMenuOpen = !mobileMenuOpen"
+          class="lg:hidden h-9 w-9 rounded-md flex items-center justify-center text-gray-700 hover:bg-gray-100 transition shrink-0"
+          aria-label="Menu"
+          :aria-expanded="mobileMenuOpen"
+        >
+          <Menu class="h-5 w-5" />
+        </button>
+        <span class="lg:hidden font-display text-base font-bold text-gray-900 truncate">{{ pageTitle }}</span>
+
         <!-- 9-Dot App Grid Button -->
         <button
           type="button"
           @click="toggleAppLauncher"
-          class="h-8 w-8 rounded-md flex items-center justify-center text-white/90 hover:bg-white/15 hover:text-white transition shrink-0"
-          :class="appLauncherOpen ? 'bg-white/20 text-white' : ''"
+          class="h-9 w-9 rounded-md flex items-center justify-center text-gray-600 hover:bg-gray-100 hover:text-brand transition shrink-0"
+          :class="appLauncherOpen ? 'bg-brand-soft text-brand' : ''"
           title="Home Menu (Apps)"
           aria-label="Open App Launcher"
         >
@@ -26,79 +76,22 @@
           </svg>
         </button>
 
-        <!-- Active App / Brand -->
-        <router-link
-          :to="homePath"
-          class="flex items-center gap-2 rounded-md px-2 py-1 hover:bg-white/10 transition shrink-0"
-        >
-          <div class="h-6 w-6 rounded bg-white/15 flex items-center justify-center">
-            <GraduationCap class="h-3.5 w-3.5 text-white" />
-          </div>
-          <span class="text-sm font-semibold tracking-tight text-white truncate max-w-[140px] sm:max-w-none">
-            {{ auth.schoolInfo?.name || 'Demo University' }}
-          </span>
-        </router-link>
-
-        <span class="hidden lg:inline-block h-4 w-px bg-white/20 mx-1 shrink-0" />
-
-        <!-- Horizontal Role Module Links (Desktop) -->
-        <nav class="hidden lg:flex items-center gap-0.5 overflow-x-auto no-scrollbar">
-          <router-link
-            v-for="item in navItems"
-            :key="item.to"
-            :to="item.to"
-            class="px-2.5 py-1.5 rounded-md text-[13px] font-medium whitespace-nowrap transition-colors"
-            :class="
-              isActive(item.to)
-                ? 'bg-white/20 text-white font-semibold shadow-xs'
-                : 'text-white/85 hover:bg-white/10 hover:text-white'
-            "
-          >
-            {{ item.shortLabel || item.label }}
-          </router-link>
-        </nav>
-
-        <!-- Mobile Menu Toggle -->
-        <button
-          type="button"
-          @click="mobileMenuOpen = !mobileMenuOpen"
-          class="lg:hidden ml-1 h-8 px-2 rounded-md flex items-center gap-1 text-xs font-medium text-white/90 hover:bg-white/15 transition"
-        >
-          <Menu class="h-4 w-4" />
-          <span class="hidden sm:inline">{{ pageTitle }}</span>
-        </button>
-      </div>
-
-      <!-- Right: Ctrl+K, Term Pill, Role Badge, Desk Link (Admin), User Avatar Dropdown -->
-      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <!-- Ctrl+K Trigger -->
         <button
           type="button"
           @click="commandOpen = true"
-          class="hidden sm:inline-flex items-center gap-2 rounded-md bg-white/10 hover:bg-white/20 border border-white/15 px-2.5 py-1 text-xs text-white/90 transition"
+          class="hidden sm:inline-flex items-center gap-2 rounded-md bg-white hover:border-gray-300 border border-line px-3 py-2 text-xs text-gray-500 transition"
           title="Quick Command Palette (Ctrl+K)"
         >
-          <Search class="h-3.5 w-3.5 text-white/75" />
-          <span class="hidden xl:inline text-white/80">Search...</span>
-          <kbd class="rounded bg-black/20 px-1.5 py-0.2 text-[10px] font-semibold text-white/90">⌘K</kbd>
+          <Search class="h-3.5 w-3.5 text-gray-400" />
+          <span class="hidden md:inline pr-10 xl:pr-24">Search...</span>
+          <kbd class="rounded bg-gray-100 px-1.5 py-0.5 text-3xs font-semibold text-gray-500">⌘K</kbd>
         </button>
 
-        <!-- Active Term Pill -->
-        <div
-          class="hidden md:inline-flex items-center gap-1.5 rounded-md bg-white/10 border border-white/15 px-2.5 py-1 text-[11px] font-medium text-white/95"
-          :title="`${auth.schoolInfo?.academic_year || '2026-27'} · ${auth.schoolInfo?.academic_term_label || auth.schoolInfo?.academic_term || 'Fall 2026'}`"
-        >
-          <Calendar class="h-3 w-3 text-white/80" />
-          <span>{{ auth.schoolInfo?.academic_year || '2026-27' }} · {{ auth.schoolInfo?.academic_term_label || auth.schoolInfo?.academic_term || 'Fall 2026' }}</span>
-        </div>
+      </div>
 
-        <!-- Role Badge -->
-        <span
-          class="hidden sm:inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold tracking-wide"
-          :class="roleBadgeClass"
-        >
-          {{ roleShortLabel }}
-        </span>
+      <!-- Right: Ctrl+K, Term Pill, Role Badge, Desk Link (Admin), User Avatar Dropdown -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
 
         <!-- Open Frappe Desk (Admin only) -->
         <a
@@ -106,7 +99,7 @@
           href="/desk"
           target="_blank"
           rel="noopener noreferrer"
-          class="inline-flex items-center gap-1 rounded-md bg-white/10 hover:bg-white/20 border border-white/15 px-2 py-1 text-xs font-medium text-white transition"
+          class="inline-flex items-center gap-1 rounded-lg bg-white hover:border-gray-300 border border-line px-2.5 py-2 text-xs font-medium text-gray-700 transition"
           title="Open Frappe Desk"
         >
           <ExternalLink class="h-3.5 w-3.5" />
@@ -118,35 +111,35 @@
           <button
             type="button"
             @click="userMenuOpen = !userMenuOpen"
-            class="flex items-center gap-2 rounded-md pl-1.5 pr-2 py-1 hover:bg-white/15 transition"
+            class="flex items-center gap-2 rounded-md pl-1.5 pr-2 py-1 hover:bg-gray-100 transition"
           >
             <img
               v-if="auth.user?.image && !avatarError"
               :src="resolveFileUrl(auth.user.image)"
               :alt="auth.user?.full_name || 'User'"
               @error="avatarError = true"
-              class="h-7 w-7 rounded-md object-cover border border-white/25 shrink-0 bg-white/10"
+              class="h-8 w-8 rounded-md object-cover shrink-0 bg-gray-100"
             />
             <div
               v-else
-              class="h-7 w-7 rounded-md bg-[#017E84] border border-white/25 text-white text-xs font-bold flex items-center justify-center shrink-0"
+              class="h-8 w-8 rounded-md bg-navy text-white text-xs font-bold flex items-center justify-center shrink-0"
             >
               {{ initials }}
             </div>
-            <span class="hidden md:inline text-xs font-medium text-white max-w-[120px] truncate">
+            <span class="hidden md:inline text-xs font-semibold text-gray-800 max-w-[140px] truncate">
               {{ auth.user?.full_name }}
             </span>
-            <ChevronDown class="h-3.5 w-3.5 text-white/75" />
+            <ChevronDown class="h-3.5 w-3.5 text-gray-400" />
           </button>
 
           <!-- Dropdown Menu -->
           <div
             v-if="userMenuOpen"
-            class="absolute right-0 mt-1.5 w-64 rounded-lg border border-[#DEE2E6] bg-white text-gray-800 shadow-xl py-1.5 z-50"
+            class="absolute right-0 mt-1.5 w-64 rounded-lg border border-line bg-white text-gray-800 shadow-xl py-1.5 z-50"
           >
-            <div class="px-3.5 py-2.5 border-b border-[#E5E7EB]">
+            <div class="px-3.5 py-2.5 border-b border-line-soft">
               <div class="text-xs font-bold text-gray-900 truncate">{{ auth.user?.full_name }}</div>
-              <div class="text-[11px] text-gray-500 truncate">{{ auth.user?.email || auth.user?.user }}</div>
+              <div class="text-2xs text-gray-500 truncate">{{ auth.user?.email || auth.user?.user }}</div>
               <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
                 <span class="odoo-pill odoo-pill-plum">{{ roleLabel }}</span>
                 <span
@@ -163,7 +156,7 @@
                 v-if="auth.isStudent"
                 type="button"
                 @click="openStudentIdCard"
-                class="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-gray-700 hover:bg-[#F6EFF4] hover:text-[#714B67] transition text-left"
+                class="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-gray-700 hover:bg-brand-soft hover:text-brand transition text-left"
               >
                 <IdCard class="h-4 w-4" />
                 <span>View Student ID Card</span>
@@ -171,7 +164,7 @@
               <button
                 type="button"
                 @click="commandOpen = true; userMenuOpen = false"
-                class="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-gray-700 hover:bg-[#F6EFF4] hover:text-[#714B67] transition text-left"
+                class="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-gray-700 hover:bg-brand-soft hover:text-brand transition text-left"
               >
                 <Search class="h-4 w-4" />
                 <span>Command Palette (Ctrl+K)</span>
@@ -179,7 +172,7 @@
               <button
                 type="button"
                 @click="openChangePassword"
-                class="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-gray-700 hover:bg-[#F6EFF4] hover:text-[#714B67] transition text-left"
+                class="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-gray-700 hover:bg-brand-soft hover:text-brand transition text-left"
               >
                 <KeyRound class="h-4 w-4" />
                 <span>Change Password</span>
@@ -189,14 +182,14 @@
                 href="/desk"
                 target="_blank"
                 rel="noopener noreferrer"
-                class="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-gray-700 hover:bg-[#F6EFF4] hover:text-[#714B67] transition text-left"
+                class="w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium text-gray-700 hover:bg-brand-soft hover:text-brand transition text-left"
               >
                 <ExternalLink class="h-4 w-4" />
                 <span>Open Frappe Desk ↗</span>
               </a>
             </div>
 
-            <div class="border-t border-[#E5E7EB] pt-1">
+            <div class="border-t border-line-soft pt-1">
               <button
                 type="button"
                 @click="handleSignOut"
@@ -211,32 +204,32 @@
       </div>
     </header>
 
-    <!-- Mobile Module Drawer -->
-    <div
-      v-if="mobileMenuOpen"
-      class="lg:hidden bg-white border-b border-[#DEE2E6] px-3 py-2 flex flex-wrap gap-1.5 shrink-0 print:hidden"
-    >
+    <!-- Mobile menu -->
+    <div v-if="mobileMenuOpen" class="lg:hidden bg-navy px-3 py-3 grid grid-cols-2 gap-1 shrink-0 print:hidden">
       <router-link
         v-for="item in navItems"
         :key="item.to"
         :to="item.to"
         @click="mobileMenuOpen = false"
-        class="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-medium transition"
-        :class="
-          isActive(item.to)
-            ? 'bg-[#714B67] text-white'
-            : 'bg-[#F8F9FA] text-gray-700 hover:bg-[#F6EFF4] hover:text-[#714B67]'
-        "
+        class="flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition"
+        :class="isActive(item.to) ? 'bg-white text-navy' : 'text-indigo-100 hover:bg-white/10'"
       >
-        <component :is="item.icon" class="h-3.5 w-3.5" />
-        <span>{{ item.label }}</span>
+        <component :is="item.icon" class="h-4 w-4 shrink-0" />
+        <span class="truncate">{{ item.shortLabel || item.label }}</span>
       </router-link>
     </div>
 
     <!-- Scrollable Page Body -->
-    <main class="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 py-4 sm:py-5 print:overflow-visible print:p-0">
-      <router-view />
+    <main class="flex-1 min-h-0 overflow-y-auto px-4 sm:px-6 lg:px-8 pb-10 print:overflow-visible print:p-0">
+      <div class="mx-auto w-full max-w-[1320px] pt-5 print:max-w-none print:pt-0">
+        <router-view v-slot="{ Component, route: current }">
+          <transition name="page">
+            <component :is="Component" :key="current.path" />
+          </transition>
+        </router-view>
+      </div>
     </main>
+    </div>
 
     <!-- Odoo 9-Dot Full-Screen App Launcher Overlay -->
     <transition
@@ -249,7 +242,7 @@
     >
       <div
         v-if="appLauncherOpen"
-        class="fixed inset-0 top-12 z-40 bg-[#F5F6F8]/95 backdrop-blur-md overflow-y-auto p-6 sm:p-10 print:hidden"
+        class="fixed inset-0 top-16 lg:left-[252px] z-40 bg-canvas backdrop-blur-md overflow-y-auto p-6 sm:p-10 print:hidden"
         @click.self="appLauncherOpen = false"
       >
         <div class="max-w-4xl mx-auto">
@@ -262,7 +255,7 @@
                 v-model="launcherQuery"
                 type="text"
                 placeholder="Search apps & views..."
-                class="w-full rounded-xl border border-[#DEE2E6] bg-white pl-10 pr-10 py-2.5 text-sm text-gray-900 shadow-sm focus:border-[#714B67] focus:outline-none focus:ring-2 focus:ring-[#714B67]/20"
+                class="w-full rounded-xl border border-line bg-white pl-10 pr-10 py-2.5 text-sm text-gray-900 shadow-sm focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20"
               />
               <button
                 type="button"
@@ -291,10 +284,10 @@
                 <component :is="app.icon" class="h-7 w-7" :class="app.iconClass" />
               </div>
               <div>
-                <div class="text-xs font-semibold text-gray-800 group-hover:text-[#714B67]">
+                <div class="text-xs font-semibold text-gray-800 group-hover:text-brand">
                   {{ app.label }}
                 </div>
-                <div class="text-[11px] text-gray-500 mt-0.5 line-clamp-1">
+                <div class="text-2xs text-gray-500 mt-0.5 line-clamp-1">
                   {{ app.description }}
                 </div>
               </div>
@@ -308,6 +301,7 @@
     <CommandPalette
       :open="commandOpen"
       :items="navItems"
+      :search-students="auth.isAdmin"
       @close="commandOpen = false"
     />
 
@@ -315,8 +309,8 @@
     <StudentIdCardModal :card="studentIdCard" @close="studentIdCard = null" />
 
     <!-- Change Password Modal (accessible from User Menu) -->
-    <div v-if="pwModalOpen" class="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 print:hidden">
-      <div class="bg-white rounded-xl max-w-sm w-full p-6 shadow-xl border border-[#DEE2E6]">
+    <div v-if="pwModalOpen" class="fixed inset-0 z-50 bg-slate-900/50 modal-scrim flex items-center justify-center p-4 print:hidden">
+      <div class="bg-white rounded-xl max-w-sm w-full p-6 shadow-xl border border-line">
         <h3 class="text-base font-bold text-gray-900">Change Password</h3>
         <p class="text-xs text-gray-500 mt-1">Minimum 8 characters required.</p>
         <form class="mt-4 space-y-3 text-xs" @submit.prevent="submitChangePassword">
@@ -348,7 +342,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, provide } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useToastStore } from '@/stores/toast'
@@ -487,8 +481,8 @@ const navItems = computed(() => {
         description: 'Dashboard, notices & quick links',
         to: '/student',
         icon: LayoutDashboard,
-        tileClass: 'bg-[#F6EFF4] border-[#E4D3DF]',
-        iconClass: 'text-[#714B67]',
+        tileClass: 'bg-brand-soft border-brand-line',
+        iconClass: 'text-brand',
       },
       {
         label: 'Timetable',
@@ -496,8 +490,17 @@ const navItems = computed(() => {
         description: 'Weekly class & exam schedule',
         to: '/student/timetable',
         icon: Calendar,
-        tileClass: 'bg-[#E6F4F5] border-[#BCE3E5]',
-        iconClass: 'text-[#017E84]',
+        tileClass: 'bg-tide-soft border-tide-line',
+        iconClass: 'text-tide',
+      },
+      {
+        label: 'My Courses',
+        shortLabel: 'Courses',
+        description: 'Syllabus, faculty & next class',
+        to: '/student/courses',
+        icon: BookOpen,
+        tileClass: 'bg-sky-50 border-sky-200',
+        iconClass: 'text-sky-700',
       },
       {
         label: 'Attendance & Leaves',
@@ -545,8 +548,8 @@ const navItems = computed(() => {
         description: 'Today classes & pending tasks',
         to: '/teacher',
         icon: LayoutDashboard,
-        tileClass: 'bg-[#F6EFF4] border-[#E4D3DF]',
-        iconClass: 'text-[#714B67]',
+        tileClass: 'bg-brand-soft border-brand-line',
+        iconClass: 'text-brand',
       },
       {
         label: 'My Timetable',
@@ -554,8 +557,8 @@ const navItems = computed(() => {
         description: 'Teaching schedule & rooms',
         to: '/teacher/timetable',
         icon: Calendar,
-        tileClass: 'bg-[#E6F4F5] border-[#BCE3E5]',
-        iconClass: 'text-[#017E84]',
+        tileClass: 'bg-tide-soft border-tide-line',
+        iconClass: 'text-tide',
       },
       {
         label: 'Mark Attendance',
@@ -602,8 +605,8 @@ const navItems = computed(() => {
       description: 'Campus KPIs & chatter feed',
       to: '/admin',
       icon: LayoutDashboard,
-      tileClass: 'bg-[#F6EFF4] border-[#E4D3DF]',
-      iconClass: 'text-[#714B67]',
+      tileClass: 'bg-brand-soft border-brand-line',
+      iconClass: 'text-brand',
     },
     {
       label: 'Admissions',
@@ -611,8 +614,8 @@ const navItems = computed(() => {
       description: 'Applicant pipeline & enrollment',
       to: '/admin/admissions',
       icon: Users,
-      tileClass: 'bg-[#E6F4F5] border-[#BCE3E5]',
-      iconClass: 'text-[#017E84]',
+      tileClass: 'bg-tide-soft border-tide-line',
+      iconClass: 'text-tide',
     },
     {
       label: 'Academic Master',
@@ -707,18 +710,6 @@ const roleLabel = computed(() => {
   return 'Student Portal'
 })
 
-const roleShortLabel = computed(() => {
-  if (auth.isTeacher) return 'Teacher'
-  if (auth.isAdmin) return 'Admin'
-  return 'Student'
-})
-
-const roleBadgeClass = computed(() => {
-  if (auth.isTeacher) return 'bg-white/15 text-white border border-white/20'
-  if (auth.isAdmin) return 'bg-[#017E84] text-white border border-white/20'
-  return 'bg-white/15 text-white border border-white/20'
-})
-
 const initials = computed(() => {
   const name = auth.user?.full_name || 'U'
   return name
@@ -729,8 +720,13 @@ const initials = computed(() => {
     .join('')
 })
 
+provide(
+  'portalPage',
+  computed(() => navItems.value.find((i) => isActive(i.to)))
+)
+
 function isActive(path) {
-  return route.path === path
+  return route.path.replace(/\/$/, '') === path
 }
 
 function toggleAppLauncher() {

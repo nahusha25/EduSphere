@@ -4,8 +4,12 @@
       title="Class & Exam Timetable"
       breadcrumb="Schedule"
       :subtitle="`Section ${auth.user?.section || 'Unassigned'} · ${auth.user?.program || ''}`"
-      :record-count="`${schedules.length + exams.length} session(s)`"
+      :record-count="`${$plural(schedules.length + exams.length, 'session')}`"
     />
+
+    <div v-if="error" class="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-700">
+      {{ error }}
+    </div>
 
     <TimetableCalendar
       role="student"
@@ -29,6 +33,7 @@ import OdooControlPanel from '@/components/odoo/OdooControlPanel.vue'
 
 const auth = useAuthStore()
 const loading = ref(true)
+const error = ref('')
 const schedules = ref([])
 const exams = ref([])
 const weekStart = ref(getMondayStr(new Date()))
@@ -54,6 +59,9 @@ async function load() {
     weekStart.value = res.week_start || weekStart.value
     schedules.value = res.schedules || []
     exams.value = res.exams || []
+    error.value = ''
+  } catch (err) {
+    error.value = err.message || 'Failed to load timetable'
   } finally {
     loading.value = false
   }

@@ -1,20 +1,20 @@
 <template>
-  <div class="min-h-screen bg-[#F4F5F7] px-4 py-8 flex items-start sm:items-center justify-center">
+  <div class="min-h-screen bg-canvas px-4 py-8 flex items-start sm:items-center justify-center">
     <div class="w-full max-w-lg odoo-card overflow-hidden">
       <!-- Brand Header -->
-      <div class="bg-[#714B67] text-white px-5 py-4 flex items-center gap-3">
+      <div class="bg-navy text-white px-5 py-4 flex items-center gap-3">
         <div class="h-10 w-10 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center shrink-0">
           <GraduationCap class="h-5 w-5 text-white" />
         </div>
         <div>
-          <div class="text-[10px] uppercase tracking-widest text-white/75">Public Verification</div>
+          <div class="text-3xs uppercase tracking-widest text-white/75">Public Verification</div>
           <h1 class="text-base font-bold leading-tight">Hall Ticket Verification</h1>
         </div>
       </div>
 
       <!-- Loading -->
       <div v-if="state === 'loading'" class="p-8 text-center flex flex-col items-center gap-3">
-        <div class="h-10 w-10 rounded-full border-2 border-[#714B67]/20 border-t-[#714B67] animate-spin"></div>
+        <div class="h-10 w-10 rounded-full border-2 border-brand/20 border-t-brand animate-spin"></div>
         <div class="text-sm font-semibold text-gray-800">Verifying hall ticket...</div>
         <p class="text-xs text-gray-500">Checking signature and current eligibility.</p>
       </div>
@@ -35,25 +35,25 @@
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
           <div>
-            <div class="text-[10px] font-semibold uppercase tracking-wide text-gray-400">Student Name</div>
+            <div class="text-3xs font-semibold uppercase tracking-wide text-gray-400">Student Name</div>
             <div class="text-sm font-bold text-gray-900 mt-0.5">{{ result.student_name }}</div>
           </div>
           <div>
-            <div class="text-[10px] font-semibold uppercase tracking-wide text-gray-400">Hall Ticket No.</div>
-            <div class="font-mono text-sm font-bold text-[#714B67] mt-0.5">{{ result.hall_ticket_no }}</div>
+            <div class="text-3xs font-semibold uppercase tracking-wide text-gray-400">Hall Ticket No.</div>
+            <div class="font-mono text-sm font-bold text-brand mt-0.5">{{ result.hall_ticket_no }}</div>
           </div>
           <div>
-            <div class="text-[10px] font-semibold uppercase tracking-wide text-gray-400">Program</div>
+            <div class="text-3xs font-semibold uppercase tracking-wide text-gray-400">Program</div>
             <div class="font-semibold text-gray-900 mt-0.5">{{ result.program }}</div>
           </div>
           <div>
-            <div class="text-[10px] font-semibold uppercase tracking-wide text-gray-400">Examination</div>
+            <div class="text-3xs font-semibold uppercase tracking-wide text-gray-400">Examination</div>
             <div class="font-semibold text-gray-900 mt-0.5">{{ result.exam_title || '—' }}</div>
           </div>
         </div>
 
         <div>
-          <h2 class="text-[11px] font-bold uppercase tracking-wider text-gray-500 mb-2">Exam Schedule</h2>
+          <h2 class="text-2xs font-bold text-gray-500 mb-2">Exam Schedule</h2>
           <div v-if="!result.exam_schedule?.length" class="text-xs text-gray-500 border border-gray-200 rounded-lg px-3 py-3 text-center">
             No schedule published yet.
           </div>
@@ -71,7 +71,7 @@
                 <tr v-for="(row, idx) in result.exam_schedule" :key="idx" class="border-b border-gray-100 last:border-b-0">
                   <td class="px-3 py-2 font-medium text-gray-900">{{ row.course }}</td>
                   <td class="px-3 py-2 tabular-nums text-gray-700 whitespace-nowrap">{{ row.date || 'TBA' }}</td>
-                  <td class="px-3 py-2 tabular-nums text-[#017E84] font-medium whitespace-nowrap">{{ row.time_slot || 'TBA' }}</td>
+                  <td class="px-3 py-2 tabular-nums text-tide font-medium whitespace-nowrap">{{ row.time_slot || 'TBA' }}</td>
                   <td class="px-3 py-2 text-gray-700 whitespace-nowrap">{{ row.room || 'TBA' }}</td>
                 </tr>
               </tbody>

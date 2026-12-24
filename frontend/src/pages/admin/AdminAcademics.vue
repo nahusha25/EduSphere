@@ -56,6 +56,9 @@
           <Plus class="h-3.5 w-3.5" />
           New Program
         </button>
+        <button v-else-if="activeTab === 'students'" type="button" @click="exportStudents" class="odoo-btn-secondary !py-1.5">
+          Export CSV
+        </button>
       </template>
 
       <template #bottom>
@@ -68,8 +71,8 @@
             class="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs font-medium transition border"
             :class="
               activeTab === tab.id
-                ? 'bg-[#714B67] text-white border-[#714B67]'
-                : 'bg-[#F8F9FA] text-gray-600 border-[#DEE2E6] hover:bg-gray-100'
+                ? 'bg-brand text-white border-brand'
+                : 'bg-panel text-gray-600 border-line hover:bg-gray-100'
             "
           >
             <component :is="tab.icon" class="h-3.5 w-3.5" />
@@ -83,24 +86,6 @@
     <div v-if="activeTab === 'programs'" class="space-y-6">
       <div class="flex flex-wrap items-center justify-between gap-3">
         <h3 class="text-sm font-semibold text-slate-800">Programs & Mapped Courses</h3>
-        <div class="flex items-center gap-2">
-          <button
-            type="button"
-            @click="openProgramModal(null)"
-            class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50 transition"
-          >
-            <Plus class="h-3.5 w-3.5" />
-            New Program
-          </button>
-          <button
-            type="button"
-            @click="openCourseModal(null)"
-            class="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition"
-          >
-            <Plus class="h-3.5 w-3.5" />
-            New Course
-          </button>
-        </div>
       </div>
 
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
@@ -146,7 +131,7 @@
                 <button
                   type="button"
                   @click="toggleRequired(prog.name, c)"
-                  class="rounded-md px-2 py-0.5 text-[10px] font-semibold transition"
+                  class="rounded-md px-2 py-0.5 text-3xs font-semibold transition"
                   :class="c.required ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-slate-100 text-slate-500'"
                   title="Click to toggle Required"
                 >
@@ -175,8 +160,9 @@
           <!-- Attach Existing Course -->
           <div class="pt-2 border-t border-slate-100 flex items-center gap-2">
             <select
-              v-model="attachSelection[prog.name]"
-              class="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800 focus:outline-none"
+              :value="attachSelection[prog.name] || ''"
+              @change="attachSelection[prog.name] = $event.target.value"
+              class="odoo-input flex-1 min-w-0"
             >
               <option value="">Attach existing course...</option>
               <option
@@ -201,7 +187,7 @@
 
       <!-- All Courses & Topics Directory -->
       <div class="space-y-3 pt-2">
-        <h3 class="text-sm font-semibold text-slate-800">All Courses & Native Topics ({{ progData.courses.length }})</h3>
+        <h3 class="text-sm font-semibold text-slate-800">All Courses & Topics ({{ progData.courses.length }})</h3>
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <div
             v-for="c in progData.courses"
@@ -211,9 +197,9 @@
             <div class="flex items-start justify-between gap-2">
               <div class="min-w-0">
                 <div class="text-xs font-bold text-slate-900 truncate">{{ c.course_name }}</div>
-                <div class="text-[11px] text-slate-500">{{ c.department || 'General' }}</div>
+                <div class="text-2xs text-slate-500">{{ c.department || 'General' }}</div>
               </div>
-              <div class="flex items-center gap-2 shrink-0 text-[11px]">
+              <div class="flex items-center gap-2 shrink-0 text-2xs">
                 <button type="button" @click="openCourseModal(c)" class="font-semibold text-slate-600 hover:text-slate-900">Edit</button>
                 <a :href="`/desk/course/${encodeURIComponent(c.name)}`" target="_blank" class="font-semibold text-indigo-600 hover:text-indigo-800">Desk ↗</a>
               </div>
@@ -222,11 +208,11 @@
               <span
                 v-for="t in c.topics || []"
                 :key="t.topic"
-                class="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-700"
+                class="rounded-md bg-slate-100 px-2 py-0.5 text-3xs font-medium text-slate-700"
               >
                 {{ t.topic_name }}
               </span>
-              <span v-if="!(c.topics && c.topics.length)" class="text-[11px] text-slate-400">No topics linked</span>
+              <span v-if="!(c.topics && c.topics.length)" class="text-2xs text-slate-400">No topics linked</span>
             </div>
           </div>
         </div>
@@ -240,7 +226,7 @@
         <button
           type="button"
           @click="openSectionModal(null)"
-          class="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition"
+          class="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-hover transition"
         >
           <Plus class="h-3.5 w-3.5" />
           New Section
@@ -257,10 +243,10 @@
             <div>
               <div class="flex items-center gap-2">
                 <h4 class="text-base font-bold text-slate-900">{{ sec.student_group_name }}</h4>
-                <span class="rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-semibold text-indigo-700">
+                <span class="rounded-md bg-indigo-50 px-2 py-0.5 text-2xs font-semibold text-indigo-700">
                   {{ sec.program }}
                 </span>
-                <span v-if="sec.batch" class="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-600">
+                <span v-if="sec.batch" class="rounded-md bg-slate-100 px-2 py-0.5 text-2xs font-medium text-slate-600">
                   Batch {{ sec.batch }}
                 </span>
               </div>
@@ -268,7 +254,7 @@
             </div>
             <div class="text-right">
               <div class="text-lg font-bold text-slate-900">{{ sec.student_count }}<span class="text-xs font-normal text-slate-400">/{{ sec.max_strength }}</span></div>
-              <div class="text-[11px] text-slate-400">Students</div>
+              <div class="text-2xs text-slate-400">Students</div>
             </div>
           </div>
 
@@ -276,7 +262,7 @@
             <span
               v-for="inst in sec.instructors"
               :key="inst.instructor"
-              class="inline-flex items-center rounded-lg bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-700"
+              class="inline-flex items-center rounded-lg bg-slate-100 px-2.5 py-1 text-2xs font-medium text-slate-700"
             >
               {{ inst.instructor_name }}
             </span>
@@ -334,8 +320,12 @@
                 class="cursor-pointer"
               >
                 <td>
-                  <div class="font-semibold text-gray-900">{{ st.student_name }}</div>
-                  <div class="text-[11px] font-mono text-gray-400">{{ st.name }}</div>
+<div class="flex items-center gap-3">
+                  <PersonAvatar :name="st.student_name" />
+                  <div class="min-w-0"><div class="font-semibold text-gray-900">{{ st.student_name }}</div>
+                  <div class="text-2xs font-mono text-gray-400">{{ st.name }}</div>
+                  </div>
+                  </div>
                 </td>
                 <td class="text-xs text-gray-600">{{ st.student_email_id || '—' }}</td>
                 <td>
@@ -350,7 +340,7 @@
                 </td>
                 <td class="text-xs font-medium text-gray-700">{{ st.section || 'Unassigned' }}</td>
                 <td class="text-right">
-                  <span class="text-xs font-semibold text-[#714B67] hover:underline">Open Sheet →</span>
+                  <span class="text-xs font-semibold text-brand hover:underline">Open Sheet →</span>
                 </td>
               </tr>
             </tbody>
@@ -366,7 +356,7 @@
         <button
           type="button"
           @click="openInstructorModal(null)"
-          class="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition"
+          class="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-hover transition"
         >
           <Plus class="h-3.5 w-3.5" />
           New Instructor
@@ -381,9 +371,12 @@
         >
           <div class="flex items-start justify-between gap-2">
             <div>
-              <h4 class="text-sm font-bold text-slate-900">{{ inst.instructor_name }}</h4>
+              <h4 class="text-sm font-bold text-slate-900">
+                {{ inst.instructor_name }}
+                <span v-if="inst.status === 'Left'" class="odoo-pill odoo-pill-neutral ml-1">Left</span>
+              </h4>
               <div class="text-xs text-slate-500">{{ inst.email || 'No portal email' }}</div>
-              <div class="text-[11px] text-indigo-600 font-medium mt-0.5">{{ inst.department || 'Faculty' }}</div>
+              <div class="text-2xs text-indigo-600 font-medium mt-0.5">{{ inst.department || 'Faculty' }}</div>
             </div>
             <div class="flex items-center gap-2 text-xs shrink-0">
               <button
@@ -409,12 +402,12 @@
           </div>
 
           <div>
-            <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Subjects</div>
+            <div class="text-2xs font-semibold text-slate-400 mb-1.5">Subjects</div>
             <div class="flex flex-wrap gap-1">
               <span
                 v-for="c in inst.courses"
                 :key="c"
-                class="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700"
+                class="rounded-md bg-slate-100 px-2 py-0.5 text-2xs font-medium text-slate-700"
               >
                 {{ c.split(' ')[0] }}
               </span>
@@ -432,7 +425,7 @@
         <button
           type="button"
           @click="openRoomModal(null)"
-          class="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 transition"
+          class="inline-flex items-center gap-1.5 rounded-xl bg-brand px-3.5 py-2 text-xs font-semibold text-white hover:bg-brand-hover transition"
         >
           <Plus class="h-3.5 w-3.5" />
           New Room
@@ -450,7 +443,7 @@
               <div class="flex items-center gap-2">
                 <h4 class="text-base font-bold text-slate-900">{{ r.room_name }}</h4>
                 <span
-                  class="rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider"
+                  class="rounded-md px-2 py-0.5 text-3xs font-bold uppercase tracking-wider"
                   :class="r.is_lab ? 'bg-teal-50 text-teal-700 border border-teal-200' : 'bg-slate-100 text-slate-700'"
                 >
                   {{ r.is_lab ? 'LAB' : 'Classroom' }}
@@ -484,7 +477,7 @@
     </div>
 
     <!-- MODAL: Program Create/Edit (with Program Course child table) -->
-    <div v-if="programModal.open" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+    <div v-if="programModal.open" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 modal-scrim p-4">
       <div class="w-full max-w-lg bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between">
           <h3 class="text-base font-bold text-slate-900">{{ programModal.original_name ? 'Edit Program' : 'New Program' }}</h3>
@@ -503,7 +496,7 @@
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Department</label>
-            <select v-model="programModal.department" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white">
+            <select v-model="programModal.department" class="w-full rounded-xl border border-slate-200 pl-3 pr-8 py-2 text-sm bg-white">
               <option value="">Select department</option>
               <option v-for="d in progData.departments" :key="d" :value="d">{{ d }}</option>
             </select>
@@ -513,7 +506,7 @@
             <div class="flex items-center justify-between">
               <label class="text-xs font-semibold text-slate-700">Program Courses (Child Table)</label>
               <div class="flex gap-2">
-                <select v-model="programModal.addCourseId" class="rounded-lg border border-slate-200 px-2 py-1 text-xs bg-white">
+                <select v-model="programModal.addCourseId" class="rounded-lg border border-slate-200 pl-3 pr-8 py-1 text-xs bg-white">
                   <option value="">Select course...</option>
                   <option v-for="c in progData.courses" :key="c.name" :value="c.name">{{ c.course_name }}</option>
                 </select>
@@ -537,14 +530,14 @@
 
           <div class="flex justify-end gap-2 pt-2">
             <button type="button" @click="programModal.open = false" class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold">Cancel</button>
-            <button type="submit" class="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white">Save Program</button>
+            <button type="submit" class="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white">Save Program</button>
           </div>
         </form>
       </div>
     </div>
 
     <!-- MODAL: Course Create/Edit (with Course Topic child table) -->
-    <div v-if="courseModal.open" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+    <div v-if="courseModal.open" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 modal-scrim p-4">
       <div class="w-full max-w-lg bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between">
           <h3 class="text-base font-bold text-slate-900">{{ courseModal.original_name ? 'Edit Course & Topics' : 'New Course' }}</h3>
@@ -557,14 +550,14 @@
           </div>
           <div>
             <label class="block text-xs font-semibold text-slate-700 mb-1">Department</label>
-            <select v-model="courseModal.department" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white">
+            <select v-model="courseModal.department" class="w-full rounded-xl border border-slate-200 pl-3 pr-8 py-2 text-sm bg-white">
               <option value="">Select department</option>
               <option v-for="d in progData.departments" :key="d" :value="d">{{ d }}</option>
             </select>
           </div>
           <div v-if="!courseModal.original_name">
             <label class="block text-xs font-semibold text-slate-700 mb-1">Attach to Program (Optional)</label>
-            <select v-model="courseModal.program" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white">
+            <select v-model="courseModal.program" class="w-full rounded-xl border border-slate-200 pl-3 pr-8 py-2 text-sm bg-white">
               <option value="">None</option>
               <option v-for="p in progData.programs" :key="p.name" :value="p.name">{{ p.name }}</option>
             </select>
@@ -598,14 +591,14 @@
 
           <div class="flex justify-end gap-2 pt-2">
             <button type="button" @click="courseModal.open = false" class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold">Cancel</button>
-            <button type="submit" class="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white">Save Course</button>
+            <button type="submit" class="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white">Save Course</button>
           </div>
         </form>
       </div>
     </div>
 
     <!-- MODAL: Section Create/Edit -->
-    <div v-if="sectionModal.open" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+    <div v-if="sectionModal.open" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 modal-scrim p-4">
       <div class="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 space-y-4">
         <div class="flex items-center justify-between">
           <h3 class="text-base font-bold text-slate-900">{{ sectionModal.original_name ? 'Edit Section' : 'Create New Section' }}</h3>
@@ -619,7 +612,7 @@
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Program *</label>
-              <select v-model="sectionModal.program" required class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white">
+              <select v-model="sectionModal.program" required class="w-full rounded-xl border border-slate-200 pl-3 pr-8 py-2 text-sm bg-white">
                 <option v-for="p in secData.programs" :key="p" :value="p">{{ p }}</option>
               </select>
             </div>
@@ -631,13 +624,13 @@
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Academic Year</label>
-              <select v-model="sectionModal.academic_year" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white">
+              <select v-model="sectionModal.academic_year" class="w-full rounded-xl border border-slate-200 pl-3 pr-8 py-2 text-sm bg-white">
                 <option v-for="ay in secData.academic_years" :key="ay" :value="ay">{{ ay }}</option>
               </select>
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Academic Term</label>
-              <select v-model="sectionModal.academic_term" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white">
+              <select v-model="sectionModal.academic_term" class="w-full rounded-xl border border-slate-200 pl-3 pr-8 py-2 text-sm bg-white">
                 <option value="">None</option>
                 <option v-for="at in secData.academic_terms" :key="at.name" :value="at.name">{{ at.term_name }} ({{ at.academic_year }})</option>
               </select>
@@ -646,14 +639,14 @@
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Batch</label>
-              <select v-model="sectionModal.batch" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white">
+              <select v-model="sectionModal.batch" class="w-full rounded-xl border border-slate-200 pl-3 pr-8 py-2 text-sm bg-white">
                 <option value="">None</option>
                 <option v-for="b in secData.batches" :key="b" :value="b">{{ b }}</option>
               </select>
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Group Based On</label>
-              <select v-model="sectionModal.group_based_on" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white">
+              <select v-model="sectionModal.group_based_on" class="w-full rounded-xl border border-slate-200 pl-3 pr-8 py-2 text-sm bg-white">
                 <option value="Batch">Batch</option>
                 <option value="Course">Course</option>
                 <option value="Activity">Activity</option>
@@ -662,14 +655,14 @@
           </div>
           <div class="flex justify-end gap-2 pt-2">
             <button type="button" @click="sectionModal.open = false" class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold">Cancel</button>
-            <button type="submit" class="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white">Save Section</button>
+            <button type="submit" class="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white">Save Section</button>
           </div>
         </form>
       </div>
     </div>
 
     <!-- DRAWER: Section Roster & Instructors -->
-    <div v-if="rosterDrawer.open" class="fixed inset-0 z-50 flex justify-end bg-slate-900/40">
+    <div v-if="rosterDrawer.open" class="fixed inset-0 z-50 flex justify-end bg-slate-900/40 modal-scrim">
       <div class="w-full max-w-lg bg-white h-full shadow-2xl p-6 flex flex-col overflow-y-auto space-y-5">
         <div class="flex items-center justify-between pb-4 border-b border-slate-200">
           <div>
@@ -684,9 +677,9 @@
 
         <!-- Instructors Child Table -->
         <div class="space-y-2 border-b border-slate-200 pb-4">
-          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Assigned Instructors (Student Group Instructor)</h4>
+          <h4 class="text-xs font-bold text-slate-500">Assigned Instructors (Student Group Instructor)</h4>
           <div class="flex gap-2">
-            <select v-model="rosterDrawer.addInstructorId" class="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white">
+            <select v-model="rosterDrawer.addInstructorId" class="flex-1 rounded-xl border border-slate-200 pl-3 pr-8 py-2 text-xs bg-white">
               <option value="">Assign instructor...</option>
               <option v-for="inst in availableInstructorsInRoster" :key="inst.name" :value="inst.name">
                 {{ inst.instructor_name }} ({{ inst.name }})
@@ -696,7 +689,7 @@
               type="button"
               :disabled="!rosterDrawer.addInstructorId"
               @click="addInstructorToRoster"
-              class="rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-40"
+              class="rounded-xl bg-brand px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-40"
             >
               Assign
             </button>
@@ -716,9 +709,9 @@
 
         <!-- Students Child Table -->
         <div class="flex-1 flex flex-col min-h-0 space-y-2">
-          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500">Student Roster (Student Group Student)</h4>
+          <h4 class="text-xs font-bold text-slate-500">Student Roster (Student Group Student)</h4>
           <div class="flex gap-2">
-            <select v-model="rosterDrawer.addStudentId" class="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-xs bg-white">
+            <select v-model="rosterDrawer.addStudentId" class="flex-1 rounded-xl border border-slate-200 pl-3 pr-8 py-2 text-xs bg-white">
               <option value="">Add student to section...</option>
               <option v-for="st in availableToAddInRoster" :key="st.name" :value="st.name">
                 {{ st.student_name }} ({{ st.name }})
@@ -728,7 +721,7 @@
               type="button"
               :disabled="!rosterDrawer.addStudentId"
               @click="addStudentToRoster"
-              class="rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-40"
+              class="rounded-xl bg-brand px-3.5 py-2 text-xs font-semibold text-white disabled:opacity-40"
             >
               Add
             </button>
@@ -758,10 +751,10 @@
     </div>
 
     <!-- DRAWER: Student Detail (Odoo Form Sheet) -->
-    <div v-if="studentDrawer.open" class="fixed inset-0 z-50 flex justify-end bg-gray-900/40 backdrop-blur-[1px]">
-      <div class="w-full max-w-xl bg-[#F5F6F8] h-full shadow-2xl flex flex-col overflow-hidden">
+    <div v-if="studentDrawer.open" class="fixed inset-0 z-50 flex justify-end bg-gray-900/40 modal-scrim">
+      <div class="w-full max-w-xl bg-canvas h-full shadow-2xl flex flex-col overflow-hidden">
         <!-- Sheet Top Action Bar -->
-        <div class="bg-white border-b border-[#DEE2E6] px-5 py-3 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <div class="bg-white border-b border-line px-5 py-3 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div class="flex items-center gap-2">
             <button
               v-if="studentDrawer.data?.student"
@@ -797,13 +790,13 @@
         </div>
 
         <div class="flex-1 overflow-y-auto p-5">
-          <div v-if="studentDrawer.loading" class="odoo-card p-8 text-xs text-gray-500 text-center">Loading student form sheet...</div>
+          <SkeletonRows v-if="studentDrawer.loading" />
           <div v-else-if="studentDrawer.data" class="odoo-card overflow-hidden">
             <!-- Smart Stat Buttons Row -->
-            <div class="border-b border-[#E5E7EB] bg-[#F8F9FA] px-5 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="border-b border-line-soft bg-panel px-5 py-3 flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h3 class="text-base font-bold text-gray-900">{{ studentDrawer.data.student.student_name }}</h3>
-                <p class="text-[11px] font-mono text-gray-500">{{ studentDrawer.data.student.name }}</p>
+                <p class="text-2xs font-mono text-gray-500">{{ studentDrawer.data.student.name }}</p>
               </div>
               <div class="flex flex-wrap gap-2">
                 <OdooStatButton
@@ -831,35 +824,35 @@
             </div>
 
             <!-- 2-Column Metadata Grid -->
-            <div class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs border-b border-[#E5E7EB]">
+            <div class="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs border-b border-line-soft">
               <div>
-                <div class="text-[11px] font-semibold text-gray-400 uppercase">Email</div>
+                <div class="text-2xs font-semibold text-gray-400">Email</div>
                 <div class="font-medium text-gray-900 mt-0.5">{{ studentDrawer.data.student.student_email_id || '—' }}</div>
               </div>
               <div>
-                <div class="text-[11px] font-semibold text-gray-400 uppercase">Mobile</div>
+                <div class="text-2xs font-semibold text-gray-400">Mobile</div>
                 <div class="font-medium text-gray-900 mt-0.5">{{ studentDrawer.data.student.student_mobile_number || '—' }}</div>
               </div>
               <div>
-                <div class="text-[11px] font-semibold text-gray-400 uppercase">Program</div>
-                <div class="font-semibold text-[#714B67] mt-0.5">{{ studentDrawer.data.enrollment?.program || '—' }}</div>
+                <div class="text-2xs font-semibold text-gray-400">Program</div>
+                <div class="font-semibold text-brand mt-0.5">{{ studentDrawer.data.enrollment?.program || '—' }}</div>
               </div>
               <div>
-                <div class="text-[11px] font-semibold text-gray-400 uppercase">Section</div>
+                <div class="text-2xs font-semibold text-gray-400">Section</div>
                 <div class="font-semibold text-gray-900 mt-0.5">{{ studentDrawer.data.section || '—' }}</div>
               </div>
             </div>
 
             <!-- Notebook Section: Enrolled Courses -->
             <div v-if="studentDrawer.data.enrollment?.courses?.length" class="p-5">
-              <div class="text-[11px] font-bold uppercase tracking-wider text-[#714B67] mb-2.5">
+              <div class="text-2xs font-bold uppercase tracking-wider text-brand mb-2.5">
                 Enrolled Courses ({{ studentDrawer.data.enrollment.name }})
               </div>
               <div class="grid grid-cols-1 gap-1.5">
                 <div
                   v-for="c in studentDrawer.data.enrollment.courses"
                   :key="c"
-                  class="rounded-md bg-[#F8F9FA] border border-[#E5E7EB] px-3 py-2 text-xs font-medium text-gray-800"
+                  class="rounded-md bg-panel border border-line-soft px-3 py-2 text-xs font-medium text-gray-800"
                 >
                   {{ c }}
                 </div>
@@ -871,12 +864,12 @@
     </div>
 
     <!-- MODAL: Direct Create Student -->
-    <div v-if="createStudentModal.open" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+    <div v-if="createStudentModal.open" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 modal-scrim p-4">
       <div class="w-full max-w-lg bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between">
           <div>
             <h3 class="text-base font-bold text-slate-900">Create Student (Direct Enrollment)</h3>
-            <p class="text-[11px] text-slate-500">Creates User, Student, submitted Program Enrollment + Courses, and Section Roster row.</p>
+            <p class="text-2xs text-slate-500">Creates User, Student, submitted Program Enrollment + Courses, and Section Roster row.</p>
           </div>
           <button type="button" @click="createStudentModal.open = false" class="text-slate-400 hover:text-slate-600"><X class="h-5 w-5" /></button>
         </div>
@@ -904,7 +897,7 @@
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Gender</label>
-              <select v-model="createStudentModal.gender" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white">
+              <select v-model="createStudentModal.gender" class="w-full rounded-xl border border-slate-200 pl-3 pr-8 py-2 text-sm bg-white">
                 <option value="">Select</option>
                 <option v-for="g in stuData.genders" :key="g" :value="g">{{ g }}</option>
               </select>
@@ -917,13 +910,13 @@
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Program *</label>
-              <select v-model="createStudentModal.program" required @change="onCreateStudentProgramChange" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white">
+              <select v-model="createStudentModal.program" required @change="onCreateStudentProgramChange" class="w-full rounded-xl border border-slate-200 pl-3 pr-8 py-2 text-sm bg-white">
                 <option v-for="p in stuData.programs" :key="p" :value="p">{{ p }}</option>
               </select>
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Target Section *</label>
-              <select v-model="createStudentModal.student_group" required class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white">
+              <select v-model="createStudentModal.student_group" required class="w-full rounded-xl border border-slate-200 pl-3 pr-8 py-2 text-sm bg-white">
                 <option v-for="s in filteredSectionsForCreateStudent" :key="s.name" :value="s.name">{{ s.student_group_name }}</option>
               </select>
             </div>
@@ -931,13 +924,13 @@
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Academic Year</label>
-              <select v-model="createStudentModal.academic_year" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white">
+              <select v-model="createStudentModal.academic_year" class="w-full rounded-xl border border-slate-200 pl-3 pr-8 py-2 text-sm bg-white">
                 <option v-for="ay in stuData.academic_years" :key="ay" :value="ay">{{ ay }}</option>
               </select>
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Academic Term</label>
-              <select v-model="createStudentModal.academic_term" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white">
+              <select v-model="createStudentModal.academic_term" class="w-full rounded-xl border border-slate-200 pl-3 pr-8 py-2 text-sm bg-white">
                 <option value="">None</option>
                 <option v-for="at in stuData.academic_terms" :key="at.name" :value="at.name">{{ at.term_name }} ({{ at.academic_year }})</option>
               </select>
@@ -949,7 +942,7 @@
           </div>
           <div class="flex justify-end gap-2 pt-2">
             <button type="button" @click="createStudentModal.open = false" class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold">Cancel</button>
-            <button type="submit" :disabled="createStudentModal.saving" class="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+            <button type="submit" :disabled="createStudentModal.saving" class="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
               {{ createStudentModal.saving ? 'Creating...' : 'Create & Enroll Student' }}
             </button>
           </div>
@@ -958,7 +951,7 @@
     </div>
 
     <!-- MODAL: Edit Student -->
-    <div v-if="editStudentModal.open" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+    <div v-if="editStudentModal.open" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 modal-scrim p-4">
       <div class="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 space-y-4">
         <div class="flex items-center justify-between">
           <h3 class="text-base font-bold text-slate-900">Edit Student ({{ editStudentModal.student_id }})</h3>
@@ -982,7 +975,7 @@
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Gender</label>
-              <select v-model="editStudentModal.gender" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white">
+              <select v-model="editStudentModal.gender" class="w-full rounded-xl border border-slate-200 pl-3 pr-8 py-2 text-sm bg-white">
                 <option value="">Select</option>
                 <option v-for="g in stuData.genders" :key="g" :value="g">{{ g }}</option>
               </select>
@@ -995,7 +988,7 @@
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Section (Transfer)</label>
-              <select v-model="editStudentModal.student_group" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white">
+              <select v-model="editStudentModal.student_group" class="w-full rounded-xl border border-slate-200 pl-3 pr-8 py-2 text-sm bg-white">
                 <option value="">Unassigned</option>
                 <option v-for="s in stuData.sections_detail" :key="s.name" :value="s.name">{{ s.student_group_name }} ({{ s.program }})</option>
               </select>
@@ -1007,14 +1000,14 @@
           </label>
           <div class="flex justify-end gap-2 pt-2">
             <button type="button" @click="editStudentModal.open = false" class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold">Cancel</button>
-            <button type="submit" class="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white">Save Changes</button>
+            <button type="submit" class="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white">Save Changes</button>
           </div>
         </form>
       </div>
     </div>
 
     <!-- MODAL: Instructor Create/Edit (with Instructor Log child table) -->
-    <div v-if="instModal.open" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+    <div v-if="instModal.open" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 modal-scrim p-4">
       <div class="w-full max-w-2xl bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 space-y-4 max-h-[90vh] overflow-y-auto">
         <div class="flex items-center justify-between">
           <div>
@@ -1038,7 +1031,7 @@
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-700 mb-1">Department</label>
-              <select v-model="instModal.department" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm bg-white">
+              <select v-model="instModal.department" class="w-full rounded-xl border border-slate-200 pl-3 pr-8 py-2 text-sm bg-white">
                 <option value="">Select department</option>
                 <option v-for="d in instData.departments" :key="d" :value="d">{{ d }}</option>
               </select>
@@ -1051,12 +1044,19 @@
               <label class="block text-xs font-semibold text-slate-700 mb-1">Portal Password (Optional)</label>
               <input v-model="instModal.password" type="text" placeholder="Demo@1234" class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm" />
             </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Status</label>
+              <select v-model="instModal.status" class="w-full rounded-xl border border-slate-200 pl-3 pr-8 py-2 text-sm bg-white">
+                <option value="Active">Active</option>
+                <option value="Left">Left (portal access off)</option>
+              </select>
+            </div>
           </div>
 
           <!-- Native Instructor Log Child Table -->
           <div class="space-y-2 border-t border-slate-200 pt-3">
             <div class="flex items-center justify-between">
-              <label class="text-xs font-bold uppercase tracking-wider text-slate-600">Instructor Log (Child Table)</label>
+              <label class="text-xs font-bold text-slate-600">Instructor Log (Child Table)</label>
               <button type="button" @click="addInstructorLogRow" class="rounded-lg bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-800 hover:bg-slate-200">
                 + Add Log Row
               </button>
@@ -1067,23 +1067,23 @@
                 :key="idx"
                 class="rounded-xl border border-slate-200 bg-slate-50/70 p-3 grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs"
               >
-                <select v-model="row.academic_year" required class="rounded-lg border border-slate-200 bg-white px-2 py-1.5">
+                <select v-model="row.academic_year" required class="rounded-lg border border-slate-200 bg-white pl-3 pr-8 py-1.5">
                   <option value="">Academic Year *</option>
                   <option v-for="ay in instData.academic_years" :key="ay" :value="ay">{{ ay }}</option>
                 </select>
-                <select v-model="row.academic_term" class="rounded-lg border border-slate-200 bg-white px-2 py-1.5">
+                <select v-model="row.academic_term" class="rounded-lg border border-slate-200 bg-white pl-3 pr-8 py-1.5">
                   <option value="">Academic Term</option>
                   <option v-for="at in instData.academic_terms" :key="at.name" :value="at.name">{{ at.term_name }}</option>
                 </select>
-                <select v-model="row.program" required class="rounded-lg border border-slate-200 bg-white px-2 py-1.5">
+                <select v-model="row.program" required class="rounded-lg border border-slate-200 bg-white pl-3 pr-8 py-1.5">
                   <option value="">Program *</option>
                   <option v-for="p in instData.programs" :key="p" :value="p">{{ p }}</option>
                 </select>
-                <select v-model="row.course" class="rounded-lg border border-slate-200 bg-white px-2 py-1.5">
+                <select v-model="row.course" class="rounded-lg border border-slate-200 bg-white pl-3 pr-8 py-1.5">
                   <option value="">Course</option>
                   <option v-for="c in instData.courses" :key="c" :value="c">{{ c }}</option>
                 </select>
-                <select v-model="row.student_group" class="rounded-lg border border-slate-200 bg-white px-2 py-1.5">
+                <select v-model="row.student_group" class="rounded-lg border border-slate-200 bg-white pl-3 pr-8 py-1.5">
                   <option value="">Section (Student Group)</option>
                   <option v-for="sg in instData.sections" :key="sg" :value="sg">{{ sg }}</option>
                 </select>
@@ -1100,14 +1100,14 @@
 
           <div class="flex justify-end gap-2 pt-2">
             <button type="button" @click="instModal.open = false" class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold">Cancel</button>
-            <button type="submit" class="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white">Save Instructor</button>
+            <button type="submit" class="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white">Save Instructor</button>
           </div>
         </form>
       </div>
     </div>
 
     <!-- MODAL: Room Create/Edit -->
-    <div v-if="roomModal.open" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+    <div v-if="roomModal.open" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 modal-scrim p-4">
       <div class="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 space-y-4">
         <div class="flex items-center justify-between">
           <h3 class="text-base font-bold text-slate-900">{{ roomModal.room_id ? 'Edit Room' : 'New Room' }}</h3>
@@ -1130,7 +1130,7 @@
           </div>
           <div class="flex justify-end gap-2 pt-2">
             <button type="button" @click="roomModal.open = false" class="rounded-xl border border-slate-200 px-4 py-2 text-xs font-semibold">Cancel</button>
-            <button type="submit" class="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white">Save Room</button>
+            <button type="submit" class="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white">Save Room</button>
           </div>
         </form>
       </div>
@@ -1141,9 +1141,14 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import PersonAvatar from '@/components/PersonAvatar.vue'
+import SkeletonRows from '@/components/SkeletonRows.vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { BookOpen, Layers, Users, UserCheck, Building2, Plus, X, Banknote } from 'lucide-vue-next'
 import { portalCall } from '@/lib/api'
+import { localDateStr } from '@/lib/dates'
+import { downloadCsv } from '@/lib/csv'
 import { useToastStore } from '@/stores/toast'
 import StudentIdCardModal from '@/components/StudentIdCardModal.vue'
 import OdooControlPanel from '@/components/odoo/OdooControlPanel.vue'
@@ -1167,6 +1172,8 @@ const tabs = [
   { id: 'faculty', label: 'Faculty', icon: UserCheck },
   { id: 'rooms', label: 'Rooms', icon: Building2 },
 ]
+const route = useRoute()
+const router = useRouter()
 const activeTab = ref('programs')
 
 function notify(msg, type = 'success') {
@@ -1509,6 +1516,25 @@ function debouncedLoadStudents() {
   stuTimer = setTimeout(loadStudents, 250)
 }
 
+function exportStudents() {
+  downloadCsv(
+    `students_${localDateStr()}.csv`,
+    [
+      ['Student ID', 'name'],
+      ['Name', 'student_name'],
+      ['Email', 'student_email_id'],
+      ['Mobile', 'student_mobile_number'],
+      ['Gender', 'gender'],
+      ['Date of Birth', 'date_of_birth'],
+      ['Joining Date', 'joining_date'],
+      ['Program', 'program'],
+      ['Section', 'section'],
+      ['Active', 'active'],
+    ],
+    stuData.students.map((s) => ({ ...s, active: s.enabled ? 'Yes' : 'No' }))
+  )
+}
+
 async function loadStudents() {
   const res = await portalCall('get_academics_students', { ...studentFilter })
   stuData.students = res.students || []
@@ -1618,6 +1644,7 @@ const instModal = reactive({
   department: '',
   email: '',
   password: '',
+  status: 'Active',
   instructor_log: [],
 })
 
@@ -1639,6 +1666,7 @@ function openInstructorModal(inst) {
   instModal.department = inst?.department || instData.departments[0] || ''
   instModal.email = inst?.email || ''
   instModal.password = ''
+  instModal.status = inst?.status || 'Active'
   instModal.instructor_log = (inst?.instructor_log || []).map((r) => ({ ...r }))
   instModal.open = true
 }
@@ -1663,6 +1691,7 @@ async function saveInstructor() {
       department: instModal.department,
       email: instModal.email,
       password: instModal.password,
+      status: instModal.status,
       instructor_log: instModal.instructor_log,
     })
     instModal.open = false
@@ -1710,5 +1739,18 @@ async function switchTab(id) {
   else if (id === 'rooms') await loadRooms()
 }
 
-onMounted(loadPrograms)
+// Quick search opens a student with ?student=<id>
+async function openLinkedStudent() {
+  const id = route.query.student
+  if (!id) return
+  await switchTab('students')
+  openStudentDetail(String(id))
+  router.replace({ path: route.path })
+}
+
+onMounted(async () => {
+  await loadPrograms()
+  openLinkedStudent()
+})
+watch(() => route.query.student, openLinkedStudent)
 </script>

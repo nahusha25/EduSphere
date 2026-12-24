@@ -1,5 +1,5 @@
 <template>
-  <div v-if="open" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+  <div v-if="open" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 modal-scrim p-4">
     <div class="w-full max-w-lg bg-white rounded-2xl border border-slate-200 shadow-2xl p-6 space-y-4">
       <div class="flex items-center justify-between">
         <div>
@@ -153,7 +153,7 @@
             <button
               type="submit"
               :disabled="form.submitting || form.conflicts.length > 0"
-              class="rounded-xl bg-slate-900 px-4 py-2 text-xs font-semibold text-white hover:bg-slate-800 disabled:opacity-50"
+              class="rounded-xl bg-brand px-4 py-2 text-xs font-semibold text-white hover:bg-brand-hover disabled:opacity-50"
             >
               {{ form.submitting ? 'Saving...' : 'Save Schedule' }}
             </button>

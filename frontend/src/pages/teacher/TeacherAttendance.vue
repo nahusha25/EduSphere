@@ -1,10 +1,10 @@
 <template>
-  <div class="max-w-6xl mx-auto space-y-4">
+  <div class="space-y-4">
     <OdooControlPanel
       title="Mark Attendance"
       breadcrumb="Attendance"
       subtitle="Select a date, section, or scheduled class session to record Student Attendance."
-      :record-count="`${roster.length} student(s)`"
+      :record-count="`${$plural(roster.length, 'student')}`"
     >
       <template #primary-action>
         <button
@@ -31,7 +31,7 @@
     <div class="odoo-card p-4 grid grid-cols-1 md:grid-cols-3 gap-4">
       <div>
         <label class="block text-xs font-semibold text-gray-600 mb-1">Date</label>
-        <input v-model="selectedDate" type="date" @change="onDateChange" class="odoo-input" />
+        <input v-model="selectedDate" type="date" :max="localDateStr()" @change="onDateChange" class="odoo-input" />
       </div>
 
       <div>
@@ -58,21 +58,25 @@
     <div v-if="rosterData.is_frozen" class="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-800 flex items-center gap-2.5">
       <Lock class="h-4 w-4 shrink-0 text-rose-600" />
       <span>
-        Attendance is frozen on or before <strong>{{ rosterData.freeze_date }}</strong>. Edits are blocked for this date.
+        Attendance is frozen on or before <strong>{{ $date(rosterData.freeze_date) }}</strong>. Edits are blocked for this date.
       </span>
     </div>
 
+    <div v-else-if="rosterData.is_future" class="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800 flex items-center gap-2.5">
+      <AlertTriangle class="h-4 w-4 shrink-0 text-amber-600" />
+      <span>Attendance cannot be marked for a future date.</span>
+    </div>
     <div v-else-if="rosterData.is_holiday" class="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800 flex items-center gap-2.5">
       <AlertTriangle class="h-4 w-4 shrink-0 text-amber-600" />
       <span>
-        <strong>{{ rosterData.date }}</strong> is marked as a holiday in the institution Holiday List. Attendance cannot be submitted for holidays.
+        <strong>{{ $date(rosterData.date) }}</strong> is marked as a holiday in the institution Holiday List. Attendance cannot be submitted for holidays.
       </span>
     </div>
 
     <div v-else-if="rosterData.already_submitted" class="rounded-xl bg-indigo-50 border border-indigo-200 px-4 py-3 text-sm text-indigo-800 flex items-center gap-2.5">
       <CheckCircle2 class="h-4 w-4 shrink-0 text-indigo-600" />
       <span>
-        Attendance has already been submitted for <strong>{{ rosterData.student_group }}</strong> on <strong>{{ rosterData.date }}</strong>
+        Attendance has already been submitted for <strong>{{ rosterData.student_group }}</strong> on <strong>{{ $date(rosterData.date) }}</strong>
         ({{ rosterData.submitted_count }} records). You can update statuses below and re-submit.
       </span>
     </div>
@@ -137,9 +141,7 @@
         </div>
       </div>
 
-      <div v-if="loading" class="p-10 text-center text-sm text-slate-500">
-        Loading student roster...
-      </div>
+      <SkeletonRows v-if="loading" />
 
       <div v-else-if="!roster.length" class="p-10 text-center text-sm text-slate-500">
         No active students found in this section.
@@ -159,7 +161,7 @@
           <tbody>
             <tr v-for="row in roster" :key="row.student">
               <td class="font-mono text-xs text-gray-600 tabular-nums">{{ row.roll_number || '—' }}</td>
-              <td class="font-semibold text-gray-900">{{ row.student_name }}</td>
+              <td class="font-semibold text-gray-900"><span class="flex items-center gap-3"><PersonAvatar :name="row.student_name" />{{ row.student_name }}</span></td>
               <td class="font-mono text-xs text-gray-500">{{ row.student }}</td>
               <td class="px-4 py-3">
                 <span
@@ -196,9 +198,12 @@
 </template>
 
 <script setup>
+import PersonAvatar from '@/components/PersonAvatar.vue'
+import SkeletonRows from '@/components/SkeletonRows.vue'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { portalCall } from '@/lib/api'
+import { localDateStr } from '@/lib/dates'
 import OdooControlPanel from '@/components/odoo/OdooControlPanel.vue'
 import { Calendar, Lock, AlertTriangle, CheckCircle2, Loader2, Save } from 'lucide-vue-next'
 
@@ -210,7 +215,7 @@ const error = ref('')
 const successMsg = ref('')
 
 const options = ref({ sections: [], schedules: [] })
-const selectedDate = ref(new Date().toISOString().slice(0, 10))
+const selectedDate = ref(localDateStr())
 const selectedGroup = ref('')
 const selectedSchedule = ref('')
 
@@ -228,7 +233,7 @@ const filteredSchedules = computed(() => {
   return (options.value.schedules || []).filter((s) => s.student_group === selectedGroup.value)
 })
 
-const isBlocked = computed(() => Boolean(rosterData.value.is_frozen || rosterData.value.is_holiday))
+const isBlocked = computed(() => Boolean(rosterData.value.is_frozen || rosterData.value.is_holiday || rosterData.value.is_future))
 
 const counts = computed(() => {
   const c = { Present: 0, Absent: 0, Leave: 0 }

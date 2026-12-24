@@ -3,9 +3,9 @@
     :is="clickable ? 'button' : 'div'"
     :type="clickable ? 'button' : undefined"
     @click="clickable ? $emit('click') : null"
-    class="group flex items-center gap-2.5 border border-[#DEE2E6] bg-white px-3 py-2 text-left transition min-w-[116px]"
+    class="group flex items-center gap-2.5 border border-line bg-white px-3 py-2 text-left transition min-w-[116px]"
     :class="[
-      clickable ? 'hover:bg-[#F8F9FA] hover:border-[#714B67]/40 cursor-pointer' : '',
+      clickable ? 'hover:bg-panel hover:border-brand/40 cursor-pointer' : '',
       rounded ? 'rounded-md' : '',
     ]"
   >
@@ -17,7 +17,7 @@
     </div>
     <div class="min-w-0 leading-tight">
       <div class="text-sm font-bold text-gray-900 tabular-nums truncate">{{ value }}</div>
-      <div class="text-[11px] font-medium text-gray-500 truncate">{{ label }}</div>
+      <div class="text-2xs font-medium text-gray-500 truncate">{{ label }}</div>
     </div>
   </component>
 </template>
@@ -38,8 +38,8 @@ defineEmits(['click'])
 
 const iconBgClass = computed(() => {
   const map = {
-    plum: 'bg-[#F6EFF4]',
-    teal: 'bg-[#E6F4F5]',
+    plum: 'bg-brand-soft',
+    teal: 'bg-tide-soft',
     emerald: 'bg-emerald-50',
     amber: 'bg-amber-50',
     rose: 'bg-rose-50',
@@ -50,8 +50,8 @@ const iconBgClass = computed(() => {
 
 const iconColorClass = computed(() => {
   const map = {
-    plum: 'text-[#714B67]',
-    teal: 'text-[#017E84]',
+    plum: 'text-brand',
+    teal: 'text-tide',
     emerald: 'text-emerald-700',
     amber: 'text-amber-700',
     rose: 'text-rose-700',

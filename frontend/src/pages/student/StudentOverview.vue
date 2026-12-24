@@ -1,166 +1,109 @@
 <template>
-  <div class="max-w-6xl mx-auto flex flex-col gap-5">
-    <!-- Odoo Clean White Header Strip -->
-    <div class="odoo-card px-5 py-4 flex flex-wrap items-center justify-between gap-4">
-      <div class="flex items-center gap-3.5">
+  <div class="arrive flex flex-col gap-5">
+    <DashboardHero
+      :eyebrow="[data.profile?.program, data.profile?.section, auth.schoolInfo?.academic_year].filter(Boolean).join(' · ')"
+      :title="`${greeting}, ${(data.profile?.full_name || auth.user?.full_name || 'Student').split(' ')[0]}`"
+      :subtitle="`${todayLabel} · ${$plural(data.today_classes?.length ?? 0, 'class')} today`"
+    >
+      <template #avatar>
         <img
           v-if="profileImage && !avatarError"
           :src="profileImage"
           :alt="data.profile?.full_name || 'Student'"
           @error="avatarError = true"
-          class="h-12 w-12 rounded-xl object-cover border border-[#DEE2E6] shrink-0 bg-slate-100"
+          class="mb-5 h-14 w-14 rounded-2xl object-cover bg-navy-soft"
         />
-        <div
-          v-else
-          class="h-12 w-12 rounded-xl bg-[#714B67] text-white font-bold text-base flex items-center justify-center shrink-0"
-        >
-          {{ authorInitials(data.profile?.full_name || auth.user?.full_name || 'ST') }}
+        <div v-else class="mb-5 h-14 w-14 rounded-2xl bg-gold text-navy font-display font-bold text-xl flex items-center justify-center">
+          {{ authorInitials(data.profile?.full_name || auth.user?.full_name || 'St') }}
         </div>
-        <div>
-          <div class="flex items-center gap-2 text-xs font-medium text-[#714B67]">
-            <span class="h-2 w-2 rounded-full bg-[#017E84]" />
-            <span>{{ data.profile?.program || 'Student' }} · {{ data.profile?.section || '' }} · Academic Year 2026–27</span>
-          </div>
-          <h2 class="mt-1 text-xl font-bold tracking-tight text-gray-900">
-            Welcome, {{ data.profile?.full_name || 'Student' }}
-          </h2>
-        </div>
-      </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <button type="button" @click="openIdCard" class="odoo-btn-secondary">
-          <IdCard class="h-3.5 w-3.5 text-[#714B67]" />
-          View ID Card
-        </button>
-        <router-link to="/student/grades" class="odoo-btn-secondary">
-          <Printer class="h-3.5 w-3.5 text-[#017E84]" />
-          Print Transcript
-        </router-link>
-        <router-link to="/student/fees" class="odoo-btn-primary">
-          <Banknote class="h-3.5 w-3.5" />
+      </template>
+      <template #actions>
+        <router-link to="/student/fees" class="btn-gold">
+          <Banknote class="h-4 w-4" />
           Pay Fees
         </router-link>
-      </div>
-    </div>
+        <button type="button" @click="openIdCard" class="btn-ghost">
+          <IdCard class="h-4 w-4" />
+          View ID Card
+        </button>
+        <router-link to="/student/grades" class="btn-ghost">
+          <Printer class="h-4 w-4" />
+          Print Transcript
+        </router-link>
+      </template>
+      <template v-if="data.today_classes" #live>
+        <LivePanel :classes="data.today_classes" />
+      </template>
+    </DashboardHero>
 
     <div v-if="error" class="rounded-lg bg-rose-50 border border-rose-200 px-4 py-3 text-xs font-medium text-rose-700">
       {{ error }}
     </div>
 
-    <!-- KPI Cards -->
-    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-      <router-link to="/student/attendance" class="odoo-card border-t-2 border-t-[#017E84] p-4 hover:shadow-md transition">
-        <div class="flex items-center justify-between">
-          <span class="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Attendance</span>
-          <div class="h-8 w-8 rounded-lg bg-[#E6F4F5] text-[#017E84] flex items-center justify-center">
-            <UserCheck class="h-4 w-4" />
-          </div>
-        </div>
-        <p class="mt-2 text-2xl font-bold text-gray-900 tabular-nums">{{ data.attendance?.percentage ?? 0 }}%</p>
-        <p class="mt-1 text-xs text-gray-500 tabular-nums">
-          {{ data.attendance?.present ?? 0 }} present out of {{ data.attendance?.total ?? 0 }} classes
-        </p>
-      </router-link>
-
-      <router-link to="/student/grades" class="odoo-card border-t-2 border-t-[#714B67] p-4 hover:shadow-md transition">
-        <div class="flex items-center justify-between">
-          <span class="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Mid-Term Avg / GPA</span>
-          <div class="h-8 w-8 rounded-lg bg-[#F6EFF4] text-[#714B67] flex items-center justify-center">
-            <GraduationCap class="h-4 w-4" />
-          </div>
-        </div>
-        <p class="mt-2 text-2xl font-bold text-gray-900 tabular-nums">
-          {{ data.academics?.gpa ?? 0 }} <span class="text-sm font-semibold text-gray-400">/ 10</span>
-        </p>
-        <p class="mt-1 text-xs text-gray-500 tabular-nums">
-          {{ data.academics?.average_percentage ?? 0 }}% across {{ data.academics?.graded_courses ?? 0 }} course(s)
-        </p>
-      </router-link>
-
-      <router-link to="/student/fees" class="odoo-card border-t-2 border-t-amber-500 p-4 hover:shadow-md transition">
-        <div class="flex items-center justify-between">
-          <span class="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Pending Fees</span>
-          <div class="h-8 w-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
-            <Banknote class="h-4 w-4" />
-          </div>
-        </div>
-        <p
-          class="mt-2 text-2xl font-bold tabular-nums"
-          :class="(data.fees?.pending_amount || 0) > 0 ? 'text-amber-600' : 'text-emerald-600'"
-        >
-          ₹{{ formatCurrency(data.fees?.pending_amount ?? 0) }}
-        </p>
-        <p class="mt-1 text-xs text-gray-500 tabular-nums">
-          {{ data.fees?.unpaid_count ?? 0 }} unpaid invoice(s)
-        </p>
-      </router-link>
+    <!-- Key figures -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 print:hidden">
+      <StatCard :icon="UserCheck" label="Attendance" :value="data.attendance?.percentage ?? 0" :tone="(data.attendance?.percentage ?? 100) >= 75 ? 'good' : 'bad'" suffix="%" to="/student/attendance" :meter="data.attendance?.percentage ?? 0" :hint="`${data.attendance?.present ?? 0} of ${$plural(data.attendance?.total, 'session')}`" />
+      <StatCard :icon="GraduationCap" label="GPA" :value="data.academics?.gpa ?? 0" tone="brand" :out-of="10" to="/student/grades" :meter="(data.academics?.gpa ?? 0) * 10" :hint="`${data.academics?.average_percentage ?? 0}% across ${$plural(data.academics?.graded_courses, 'course')}`" />
+      <StatCard :icon="Banknote" label="Fees to pay" :value="data.fees?.pending_amount ?? 0" :tone="data.fees?.pending_amount ? 'warn' : 'good'" prefix="₹" to="/student/fees" :meter="feesPaidPct" :hint="data.fees?.pending_amount ? `${feesPaidPct}% paid, ${$plural(data.fees?.unpaid_count, 'unpaid invoice')}` : 'All fees are paid'" />
     </div>
 
     <!-- Two-Column Detail -->
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 print:hidden">
       <!-- Today's Classes Timeline -->
       <div class="lg:col-span-2 odoo-card overflow-hidden">
-        <div class="px-5 py-3 bg-[#F8F9FA] border-b border-[#DEE2E6] flex items-center justify-between">
-          <h3 class="text-sm font-semibold text-gray-900">Today's Classes</h3>
-          <div class="flex items-center gap-3">
-            <span class="text-xs text-gray-500">{{ todayLabel }}</span>
-            <router-link to="/student/timetable" class="text-xs font-semibold text-[#714B67] hover:underline">
-              Full Timetable →
-            </router-link>
+        <div class="px-5 pt-5 pb-3 flex items-center justify-between gap-3">
+          <h3 class="text-lg font-bold text-gray-900">Today's Classes</h3>
+          <router-link to="/student/timetable" class="text-sm font-semibold text-brand hover:underline">Full timetable</router-link>
+        </div>
+          <ol v-if="data.today_classes?.length" class="px-5 pb-5">
+            <li v-for="cls in data.today_classes" :key="cls.name" :class="phase(cls) === 'done' ? 'opacity-60' : ''" class="group grid grid-cols-[58px_1fr] gap-x-4">
+              <div class="pt-3 text-right">
+                <div class="font-display text-base font-bold text-gray-900 tabular-nums">{{ clock(cls.from_time) }}</div>
+                <div class="text-2xs text-gray-400 tabular-nums">{{ clock(cls.to_time) }}</div>
+              </div>
+              <div class="relative border-l-2 border-line pl-5 pb-3 group-last:pb-0">
+                <span class="absolute -left-[7px] top-[18px] h-3 w-3 rounded-full border-2 border-white" :class="cls.is_lab ? 'bg-tide' : 'bg-brand'" />
+                <div class="rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 transition" :class="[cls.is_lab ? 'bg-tide-soft' : 'bg-brand-soft', phase(cls) === 'now' ? 'ring-2 ring-gold' : '']">
+                  <div class="min-w-0">
+                    <div class="text-sm font-semibold text-gray-900">
+                      {{ cls.course_name }}
+                      <span v-if="phase(cls) === 'now'" class="ml-1.5 rounded bg-gold px-1.5 py-0.5 text-3xs font-bold text-navy">Now</span>
+                    </div>
+                    <div class="text-xs text-gray-600">{{ cls.instructor_name }} · {{ cls.room }}</div>
+                  </div>
+                  <span
+                    v-if="cls.attendance_status"
+                    class="odoo-pill"
+                    :class="cls.attendance_status === 'Present' ? 'odoo-pill-success' : cls.attendance_status === 'Absent' ? 'odoo-pill-danger' : 'odoo-pill-warning'"
+                  >
+                    {{ cls.attendance_status }}
+                  </span>
+                </div>
+              </div>
+            </li>
+          </ol>
+          <div v-else class="px-5 pt-4 pb-10 text-center text-sm text-gray-500">
+            No classes scheduled for today.
           </div>
-        </div>
-        <div v-if="data.today_classes?.length" class="divide-y divide-[#E5E7EB]">
-          <div
-            v-for="cls in data.today_classes"
-            :key="cls.name"
-            class="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 hover:bg-[#F9FAFB] transition"
-          >
-            <div>
-              <div class="text-sm font-semibold text-gray-900">{{ cls.course_name }}</div>
-              <div class="text-xs text-gray-500 mt-0.5">{{ cls.instructor_name }}</div>
-            </div>
-            <div class="flex items-center gap-2">
-              <span
-                v-if="cls.attendance_status"
-                class="odoo-pill"
-                :class="cls.attendance_status === 'Present' ? 'odoo-pill-success' : cls.attendance_status === 'Absent' ? 'odoo-pill-danger' : 'odoo-pill-warning'"
-              >
-                {{ cls.attendance_status }}
-              </span>
-              <span
-                class="odoo-pill"
-                :class="cls.is_lab ? 'odoo-pill-info' : 'odoo-pill-neutral'"
-              >
-                {{ cls.room }}
-              </span>
-              <span class="odoo-pill odoo-pill-plum tabular-nums">
-                {{ cls.from_time?.slice(0, 5) }} – {{ cls.to_time?.slice(0, 5) }}
-              </span>
-            </div>
-          </div>
-        </div>
-        <div v-else class="px-5 py-8 text-center text-xs text-gray-500">
-          No classes scheduled for today.
-        </div>
       </div>
 
       <!-- Announcements & Exam Alerts -->
       <div class="odoo-card overflow-hidden">
-        <div class="px-4 py-3 bg-[#F8F9FA] border-b border-[#DEE2E6] flex items-center gap-2">
-          <Bell class="h-4 w-4 text-[#017E84]" />
-          <h3 class="text-sm font-semibold text-gray-900">Alerts & Announcements</h3>
+        <div class="px-5 pt-5 pb-3 flex items-center gap-2">
+          <h3 class="text-lg font-bold text-gray-900">Alerts & Announcements</h3>
         </div>
-        <div v-if="data.announcements?.length" class="divide-y divide-[#E5E7EB]">
-          <div v-for="(item, idx) in data.announcements" :key="idx" class="p-4">
+        <div v-if="data.announcements?.length" class="divide-y divide-line-soft">
+          <div v-for="(item, idx) in data.announcements" :key="idx" class="px-5 py-4">
             <div class="flex items-center justify-between gap-2">
               <span
-                class="odoo-pill !py-0 !text-[10px]"
+                class="odoo-pill !py-0 !text-3xs"
                 :class="item.type === 'Exam' ? 'odoo-pill-plum' : 'odoo-pill-warning'"
               >
                 {{ item.type }}
               </span>
-              <span class="text-[11px] text-gray-400">{{ item.date }}</span>
+              <span class="text-2xs text-gray-400">{{ $date(item.date) }}</span>
             </div>
-            <div class="mt-1.5 text-xs font-semibold text-gray-900">{{ item.title }}</div>
+            <div class="mt-1.5 text-sm font-semibold text-gray-900">{{ item.title }}</div>
             <div class="text-xs text-gray-500 mt-0.5">{{ item.detail }}</div>
           </div>
         </div>
@@ -171,19 +114,29 @@
     </div>
 
     <!-- Campus Chatter Feed -->
-    <div class="odoo-card overflow-hidden print:hidden">
-      <div class="px-5 py-3 bg-[#F8F9FA] border-b border-[#DEE2E6] flex items-center justify-between">
-        <div class="flex items-center gap-2">
-          <MessageSquare class="h-4 w-4 text-[#714B67]" />
-          <h3 class="text-sm font-semibold text-gray-900">Campus Chatter</h3>
+    <div v-if="scoreBars.length" class="odoo-card p-5 sm:p-6 print:hidden">
+      <div class="flex items-start justify-between gap-3 mb-5">
+        <div>
+          <h3 class="text-lg font-bold text-gray-900">Your marks</h3>
+          <p class="text-sm text-gray-500">Average percentage in each course</p>
         </div>
-        <span class="text-xs text-gray-500 tabular-nums">{{ notices.length }} notice(s)</span>
+        <router-link to="/student/grades" class="text-sm font-semibold text-brand hover:underline">All grades</router-link>
       </div>
-      <div v-if="notices.length" class="divide-y divide-[#E5E7EB]">
-        <div v-for="n in notices" :key="n.name" class="p-4 flex gap-3 hover:bg-[#F9FAFB] transition">
+      <ColumnChart :bars="scoreBars" :max="100" :height="180" label="Your marks by course" />
+    </div>
+
+    <div class="odoo-card overflow-hidden print:hidden">
+      <div class="px-5 pt-5 pb-3 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <h3 class="text-lg font-bold text-gray-900">Campus Chatter</h3>
+        </div>
+        <span class="text-xs text-gray-500 tabular-nums">{{ $plural(notices.length, 'notice') }}</span>
+      </div>
+      <div v-if="notices.length" class="divide-y divide-line-soft">
+        <div v-for="n in notices" :key="n.name" class="px-5 py-4 flex gap-3 hover:bg-panel transition">
           <div
-            class="h-8 w-8 rounded-full flex items-center justify-center text-[11px] font-bold shrink-0"
-            :class="n.priority === 'Important' ? 'bg-rose-100 text-rose-700' : 'bg-[#F6EFF4] text-[#714B67]'"
+            class="h-9 w-9 rounded-xl flex items-center justify-center text-xs font-bold shrink-0"
+            :class="n.priority === 'Important' ? 'bg-rose-100 text-rose-700' : 'bg-brand-soft text-brand'"
           >
             {{ authorInitials(n.author) }}
           </div>
@@ -192,16 +145,16 @@
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class="text-xs font-semibold text-gray-900">{{ n.author || 'Campus Admin' }}</span>
                 <span
-                  class="odoo-pill !py-0 !text-[10px]"
+                  class="odoo-pill !py-0 !text-3xs"
                   :class="n.priority === 'Important' ? 'odoo-pill-danger' : 'odoo-pill-info'"
                 >
                   {{ n.priority }}
                 </span>
-                <span class="odoo-pill odoo-pill-neutral !py-0 !text-[10px]">{{ n.audience }}</span>
+                <span class="odoo-pill odoo-pill-neutral !py-0 !text-3xs">{{ n.audience }}</span>
               </div>
-              <span class="text-[11px] text-gray-400 shrink-0">{{ n.date }}</span>
+              <span class="text-2xs text-gray-400 shrink-0">{{ $date(n.date) }}</span>
             </div>
-            <div class="mt-1 text-xs font-semibold text-gray-900">{{ n.title }}</div>
+            <div class="mt-1 text-sm font-semibold text-gray-900">{{ n.title }}</div>
             <p class="text-xs text-gray-600 mt-0.5 leading-relaxed">{{ n.content }}</p>
           </div>
         </div>
@@ -217,6 +170,12 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { portalCall, resolveFileUrl } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth'
+import DashboardHero from '@/components/DashboardHero.vue'
+import StatCard from '@/components/StatCard.vue'
+import LivePanel from '@/components/LivePanel.vue'
+import ColumnChart from '@/components/ColumnChart.vue'
+import { minutesNow, toMinutes } from '@/lib/clock'
+import { plural } from '@/lib/format'
 import StudentIdCardModal from '@/components/StudentIdCardModal.vue'
 import { UserCheck, GraduationCap, Banknote, CreditCard as IdCard, Printer, Bell, MessageSquare } from 'lucide-vue-next'
 
@@ -230,6 +189,34 @@ const profileImage = computed(() => resolveFileUrl(data.value?.profile?.image ||
 watch(profileImage, () => {
   avatarError.value = false
 })
+// Times arrive as "9:00:00" or "09:00:00"
+function clock(value) {
+  return (value || '').split(':').slice(0, 2).join(':')
+}
+const feesPaidPct = computed(() => {
+  const { paid_amount: paid = 0, pending_amount: pending = 0 } = data.value.fees || {}
+  return paid + pending ? Math.round((paid / (paid + pending)) * 100) : 100
+})
+const scoreBars = computed(() =>
+  (data.value.academics?.scores || []).map((s) => ({
+    label: s.course_name.split(' ')[0],
+    full: s.course_name,
+    value: s.percentage,
+    text: `${s.percentage}%`,
+    note: plural(s.exams, 'exam'),
+    tone: s.percentage < 40 ? 'bad' : '',
+  }))
+)
+/** done, now or later, for the timeline */
+function phase(cls) {
+  const now = minutesNow()
+  if (toMinutes(cls.to_time) <= now) return 'done'
+  return toMinutes(cls.from_time) <= now ? 'now' : 'later'
+}
+const greeting = (() => {
+  const h = new Date().getHours()
+  return h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening'
+})()
 const todayLabel = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })
 
 function formatCurrency(val) {

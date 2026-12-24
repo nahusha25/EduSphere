@@ -1,5 +1,5 @@
 <template>
-  <div class="max-w-6xl mx-auto space-y-4">
+  <div class="space-y-4">
     <OdooControlPanel
       title="Campus Attendance & Defaulters"
       breadcrumb="Attendance"
@@ -27,8 +27,8 @@
             class="rounded-md px-3 py-1.5 text-xs font-medium border transition"
             :class="
               activeTab === tab.id
-                ? 'bg-[#714B67] text-white border-[#714B67]'
-                : 'bg-[#F8F9FA] text-gray-600 border-[#DEE2E6] hover:bg-gray-100'
+                ? 'bg-brand text-white border-brand'
+                : 'bg-panel text-gray-600 border-line hover:bg-gray-100'
             "
           >
             {{ tab.label }}
@@ -57,7 +57,7 @@
             class="rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
           />
           <span v-if="overview.effective_date" class="text-xs text-slate-500">
-            Showing records for <strong>{{ overview.effective_date }}</strong>
+            Showing records for <strong>{{ $date(overview.effective_date) }}</strong>
           </span>
         </div>
 
@@ -86,7 +86,7 @@
         >
           <div class="flex items-center justify-between">
             <span class="text-sm font-bold text-slate-900">{{ sec.student_group_name }}</span>
-            <span class="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
+            <span class="rounded-md bg-slate-100 px-2 py-0.5 text-2xs font-semibold text-slate-600">
               {{ sec.program }}
             </span>
           </div>
@@ -96,7 +96,7 @@
             </span>
             <span class="text-xs text-slate-500">{{ sec.marked_count }}/{{ sec.student_count }} marked</span>
           </div>
-          <div class="text-[11px] text-slate-500 flex items-center justify-between pt-1 border-t border-slate-100">
+          <div class="text-2xs text-slate-500 flex items-center justify-between pt-1 border-t border-slate-100">
             <span>P: {{ sec.present }} · A: {{ sec.absent }} · L: {{ sec.leave }}</span>
             <span>Overall: {{ sec.overall_pct }}%</span>
           </div>
@@ -107,30 +107,34 @@
       <div class="bg-white border border-slate-200/80 rounded-xl shadow-sm overflow-hidden">
         <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
           <h3 class="text-sm font-semibold text-slate-900">
-            Absentees on {{ overview.effective_date || 'Selected Date' }} ({{ overview.absentees?.length ?? 0 }})
+            Absentees on {{ $date(overview.effective_date) || 'Selected Date' }} ({{ overview.absentees?.length ?? 0 }})
           </h3>
         </div>
 
         <div v-if="!overview.absentees?.length" class="p-8 text-center text-sm text-slate-500">
-          No absentees recorded for {{ overview.effective_date || 'this date' }}.
+          No absentees recorded for {{ $date(overview.effective_date) || 'this date' }}.
         </div>
 
         <div v-else class="overflow-x-auto">
           <table class="min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50/70">
               <tr>
-                <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Student</th>
-                <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Section</th>
-                <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Email</th>
-                <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Overall %</th>
-                <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">Desk</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500">Student</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500">Section</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500">Email</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500">Overall %</th>
+                <th class="px-4 py-3 text-right text-xs font-semibold text-slate-500">Desk</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white">
               <tr v-for="row in overview.absentees" :key="row.attendance_name" class="hover:bg-slate-50/60">
                 <td class="px-4 py-3">
-                  <div class="font-semibold text-slate-900">{{ row.student_name }}</div>
+<div class="flex items-center gap-3">
+                  <PersonAvatar :name="row.student_name" />
+                  <div class="min-w-0"><div class="font-semibold text-slate-900">{{ row.student_name }}</div>
                   <div class="text-xs font-mono text-slate-500">{{ row.student }}</div>
+                  </div>
+                  </div>
                 </td>
                 <td class="px-4 py-3 text-xs font-medium text-slate-700">{{ row.student_group }}</td>
                 <td class="px-4 py-3 text-xs text-slate-600">{{ row.email || '—' }}</td>
@@ -176,7 +180,7 @@
             <select
               v-model="filterProgram"
               @change="loadOverview(false)"
-              class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+              class="rounded-lg border border-slate-200 bg-white pl-3 pr-8 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
             >
               <option value="">All Programs</option>
               <option v-for="p in overview.programs" :key="p" :value="p">{{ p }}</option>
@@ -188,7 +192,7 @@
             <select
               v-model="filterSection"
               @change="loadOverview(false)"
-              class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
+              class="rounded-lg border border-slate-200 bg-white pl-3 pr-8 py-1.5 text-sm text-slate-900 focus:border-indigo-500 focus:outline-none"
             >
               <option value="">All Sections</option>
               <option v-for="s in overview.all_sections" :key="s" :value="s">{{ s }}</option>
@@ -200,7 +204,7 @@
           type="button"
           @click="downloadCsv"
           :disabled="exporting || !overview.defaulters?.length"
-          class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 disabled:opacity-50 px-4 py-2 text-xs font-semibold text-white transition"
+          class="inline-flex items-center gap-1.5 rounded-lg bg-brand hover:bg-brand-hover disabled:opacity-50 px-4 py-2 text-xs font-semibold text-white transition"
         >
           <Download class="h-3.5 w-3.5" />
           {{ exporting ? 'Exporting...' : 'Export CSV' }}
@@ -208,17 +212,17 @@
       </div>
 
       <div class="odoo-card overflow-hidden">
-        <div class="px-5 py-3 bg-[#F8F9FA] border-b border-[#DEE2E6] flex flex-wrap items-center justify-between gap-3">
+        <div class="px-5 py-3 bg-panel border-b border-line flex flex-wrap items-center justify-between gap-3">
           <h3 class="text-sm font-semibold text-gray-900 tabular-nums">
-            Attendance Defaulters (&lt; {{ threshold }}%) — {{ overview.defaulters?.length ?? 0 }} student(s)
+            Attendance Defaulters (&lt; {{ threshold }}%) — {{ $plural(overview.defaulters?.length ?? 0, 'student') }}
           </h3>
           <!-- Contextual Bulk Action Bar -->
           <div
             v-if="selectedDefaulters.length"
-            class="flex items-center gap-2 rounded-md bg-[#F6EFF4] border border-[#E4D3DF] px-3 py-1 text-xs"
+            class="flex items-center gap-2 rounded-md bg-brand-soft border border-brand-line px-3 py-1 text-xs"
           >
-            <span class="font-semibold text-[#714B67] tabular-nums">{{ selectedDefaulters.length }} selected</span>
-            <button type="button" @click="downloadCsv" class="font-semibold text-[#017E84] hover:underline">
+            <span class="font-semibold text-brand tabular-nums">{{ selectedDefaulters.length }} selected</span>
+            <button type="button" @click="downloadCsv" class="font-semibold text-tide hover:underline">
               Export CSV
             </button>
             <button type="button" @click="selectedDefaulters = []" class="text-gray-500 hover:text-gray-800">
@@ -240,7 +244,7 @@
                     type="checkbox"
                     :checked="allDefaultersSelected"
                     @change="toggleAllDefaulters"
-                    class="rounded border-gray-300 text-[#714B67] focus:ring-[#714B67]"
+                    class="rounded border-gray-300 text-brand focus:ring-brand"
                   />
                 </th>
                 <th>Student</th>
@@ -257,12 +261,16 @@
                     type="checkbox"
                     :value="d.student"
                     v-model="selectedDefaulters"
-                    class="rounded border-gray-300 text-[#714B67] focus:ring-[#714B67]"
+                    class="rounded border-gray-300 text-brand focus:ring-brand"
                   />
                 </td>
                 <td>
-                  <div class="font-semibold text-gray-900">{{ d.student_name }}</div>
-                  <div class="text-[11px] text-gray-500">{{ d.email || d.student }}</div>
+<div class="flex items-center gap-3">
+                  <PersonAvatar :name="d.student_name" />
+                  <div class="min-w-0"><div class="font-semibold text-gray-900">{{ d.student_name }}</div>
+                  <div class="text-2xs text-gray-500">{{ d.email || d.student }}</div>
+                  </div>
+                  </div>
                 </td>
                 <td class="text-xs text-gray-700">
                   <span class="font-semibold">{{ d.program }}</span> · {{ d.student_group }}
@@ -287,7 +295,7 @@
                   <a
                     :href="`/desk/student/${d.student}`"
                     target="_blank"
-                    class="text-xs font-semibold text-[#714B67] hover:underline"
+                    class="text-xs font-semibold text-brand hover:underline"
                   >
                     Open in Desk ↗
                   </a>
@@ -309,11 +317,11 @@
             type="button"
             @click="leaveStatus = st; loadLeaves()"
             class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition"
-            :class="leaveStatus === st ? 'bg-slate-900 text-white' : 'text-slate-600 hover:bg-slate-100'"
+            :class="leaveStatus === st ? 'bg-brand text-white' : 'text-slate-600 hover:bg-slate-100'"
           >
             <span>{{ st }}</span>
             <span
-              class="rounded-full px-1.5 py-0.5 text-[10px] font-bold"
+              class="rounded-full px-1.5 py-0.5 text-3xs font-bold"
               :class="leaveStatus === st ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700'"
             >
               {{ leaveCounts[st] ?? 0 }}
@@ -324,7 +332,7 @@
         <select
           v-model="leaveSection"
           @change="loadLeaves()"
-          class="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:outline-none"
+          class="rounded-lg border border-slate-200 bg-white pl-3 pr-8 py-1.5 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:outline-none"
         >
           <option value="">All Sections</option>
           <option v-for="s in overview.all_sections" :key="s" :value="s">{{ s }}</option>
@@ -339,23 +347,27 @@
           <table class="min-w-full divide-y divide-slate-200 text-sm">
             <thead class="bg-slate-50">
               <tr>
-                <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Student</th>
-                <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Section</th>
-                <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Dates</th>
-                <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Reason</th>
-                <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Status</th>
-                <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">Action</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500">Student</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500">Section</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500">Dates</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500">Reason</th>
+                <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500">Status</th>
+                <th class="px-4 py-3 text-right text-xs font-semibold text-slate-500">Action</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100 bg-white">
               <tr v-for="req in leaveRequests" :key="req.name" class="hover:bg-slate-50/60">
                 <td class="px-4 py-3">
-                  <div class="font-semibold text-slate-900">{{ req.student_name }}</div>
+<div class="flex items-center gap-3">
+                  <PersonAvatar :name="req.student_name" />
+                  <div class="min-w-0"><div class="font-semibold text-slate-900">{{ req.student_name }}</div>
                   <div class="text-xs font-mono text-slate-500">{{ req.student }}</div>
+                  </div>
+                  </div>
                 </td>
                 <td class="px-4 py-3 text-xs font-medium text-slate-700">{{ req.student_group || '—' }}</td>
                 <td class="px-4 py-3 text-xs text-slate-700">
-                  {{ req.from_date }} → {{ req.to_date }} ({{ req.total_leave_days }}d)
+                  {{ $date(req.from_date) }} → {{ $date(req.to_date) }} ({{ req.total_leave_days }}d)
                 </td>
                 <td class="px-4 py-3 text-xs text-slate-700 max-w-xs">{{ req.reason }}</td>
                 <td class="px-4 py-3">
@@ -376,7 +388,7 @@
                     <button
                       type="button"
                       :disabled="busyLeave === req.name"
-                      @click="reviewLeave(req, 'reject')"
+                      @click="rejecting = req"
                       class="rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 disabled:opacity-50 px-2.5 py-1 text-xs font-semibold text-rose-700"
                     >
                       Reject
@@ -396,12 +408,20 @@
         </div>
       </div>
     </div>
+    <RejectLeaveModal
+      :request="rejecting"
+      :busy="Boolean(busyLeave)"
+      @close="rejecting = null"
+      @confirm="(remark) => reviewLeave(rejecting, 'reject', remark)"
+    />
   </div>
 </template>
 
 <script setup>
+import PersonAvatar from '@/components/PersonAvatar.vue'
 import { computed, onMounted, ref } from 'vue'
 import { portalCall } from '@/lib/api'
+import RejectLeaveModal from '@/components/RejectLeaveModal.vue'
 import { CheckCircle2, Download } from 'lucide-vue-next'
 import OdooControlPanel from '@/components/odoo/OdooControlPanel.vue'
 
@@ -508,12 +528,14 @@ async function loadLeaves() {
   }
 }
 
-async function reviewLeave(req, action) {
+const rejecting = ref(null)
+
+async function reviewLeave(req, action, remark = '') {
   busyLeave.value = req.name
   error.value = ''
   feedback.value = ''
   try {
-    await portalCall('review_leave_request', { name: req.name, action })
+    await portalCall('review_leave_request', { name: req.name, action, remark })
     feedback.value =
       action === 'approve'
         ? `Approved leave request ${req.name} (${req.student_name}).`
@@ -522,6 +544,7 @@ async function reviewLeave(req, action) {
   } catch (err) {
     error.value = err.message || 'Failed to review leave request'
   } finally {
+    rejecting.value = null
     busyLeave.value = ''
   }
 }

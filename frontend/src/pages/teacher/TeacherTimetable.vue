@@ -14,7 +14,7 @@
       title="My Teaching Timetable"
       breadcrumb="Schedule"
       :subtitle="`${auth.user?.full_name || 'Faculty'} · Click any cell to schedule an extra class or Mark Attendance`"
-      :record-count="`${schedules.length} session(s)`"
+      :record-count="`${$plural(schedules.length, 'session')}`"
     >
       <template #primary-action>
         <button
@@ -60,6 +60,7 @@ import { useRouter } from 'vue-router'
 import { Plus } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
 import { portalCall } from '@/lib/api'
+import { localDateStr } from '@/lib/dates'
 import TimetableCalendar from '@/components/TimetableCalendar.vue'
 import ScheduleClassModal from '@/components/ScheduleClassModal.vue'
 import OdooControlPanel from '@/components/odoo/OdooControlPanel.vue'
@@ -69,7 +70,7 @@ const auth = useAuthStore()
 const loading = ref(true)
 const schedules = ref([])
 const exams = ref([])
-const todayStr = new Date().toISOString().slice(0, 10)
+const todayStr = localDateStr()
 const weekStart = ref(getMondayStr(new Date()))
 const toast = reactive({ msg: '', type: 'success' })
 
@@ -116,6 +117,9 @@ async function load() {
     weekStart.value = res.week_start || weekStart.value
     schedules.value = res.schedules || []
     exams.value = res.exams || []
+  } catch (err) {
+    toast.type = 'error'
+    toast.msg = err.message || 'Failed to load timetable'
   } finally {
     loading.value = false
   }

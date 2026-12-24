@@ -1,34 +1,49 @@
 <template>
-  <div class="min-h-screen w-full odoo-auth-bg flex flex-col">
+  <div class="min-h-screen w-full odoo-auth-bg flex flex-col relative">
+    <div class="absolute inset-x-0 top-0 h-[340px] bg-navy overflow-hidden" aria-hidden="true">
+      <div class="absolute left-1/2 -translate-x-1/2 -top-10 h-[620px] w-[1100px] max-w-[180vw]">
+        <CampusSphere :density="900" :glow="1.4" />
+      </div>
+    </div>
     <!-- Odoo Slim Plum Top Navbar -->
-    <header class="h-12 bg-[#714B67] text-white border-b border-[#5D3D55] px-4 sm:px-6 flex items-center">
+    <header class="relative h-16 text-white px-4 sm:px-6 flex items-center">
       <div class="max-w-4xl w-full mx-auto flex items-center justify-between">
         <div class="flex items-center gap-2.5">
-          <div class="h-7 w-7 rounded bg-white/15 flex items-center justify-center">
-            <GraduationCap class="h-4 w-4 text-white" />
+          <div class="h-9 w-9 rounded-xl bg-gold flex items-center justify-center">
+            <GraduationCap class="h-5 w-5 text-navy" />
           </div>
-          <span class="text-sm font-semibold">Demo University</span>
+          <span class="font-display text-lg font-bold whitespace-nowrap">{{ auth.schoolInfo.name }}</span>
           <span class="hidden sm:inline text-white/40">·</span>
-          <span class="hidden sm:inline text-xs text-white/80">2026–27 Admissions</span>
+          <span class="hidden sm:inline text-xs text-white/80">{{ auth.schoolInfo.academic_year }} Admissions</span>
         </div>
-        <router-link
-          to="/login"
-          class="inline-flex items-center gap-1.5 rounded-md bg-white/15 hover:bg-white/25 px-3 py-1.5 text-xs font-medium text-white transition"
-        >
-          <ArrowLeft class="h-3.5 w-3.5" />
-          Back to Login
-        </router-link>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            @click="openTracker"
+            class="btn-ghost !bg-navy-soft"
+          >
+            <Search class="h-3.5 w-3.5" />
+            <span>Track<span class="hidden sm:inline"> Application</span></span>
+          </button>
+          <router-link
+            to="/login"
+            class="btn-ghost !bg-navy-soft"
+          >
+            <ArrowLeft class="h-3.5 w-3.5" />
+            <span><span class="hidden sm:inline">Back to </span>Login</span>
+          </router-link>
+        </div>
       </div>
     </header>
 
     <!-- Main Sheet -->
-    <main class="flex-1 flex items-center justify-center p-4 sm:p-8">
+    <main class="relative flex-1 flex items-center justify-center p-4 sm:p-8">
       <!-- Confirmation Sheet -->
       <div
         v-if="submittedApp"
         class="w-full max-w-lg odoo-card overflow-hidden"
       >
-        <div class="border-b border-[#E5E7EB] bg-[#F8F9FA] px-6 py-3 flex items-center justify-between">
+        <div class="border-b border-line-soft bg-panel px-6 py-3 flex items-center justify-between">
           <span class="text-xs font-semibold text-gray-700">Admission Application</span>
           <OdooStatusBar
             :stages="['Draft', 'Applied', 'Under Review']"
@@ -47,14 +62,14 @@
             </p>
           </div>
 
-          <div class="rounded-lg bg-[#F8F9FA] border border-[#DEE2E6] p-4 text-left space-y-2.5 text-xs">
+          <div class="rounded-lg bg-panel border border-line p-4 text-left space-y-2.5 text-xs">
             <div class="flex items-center justify-between">
               <span class="text-gray-500">Application ID</span>
               <span class="font-mono font-semibold text-gray-900">{{ submittedApp.name }}</span>
             </div>
             <div class="flex items-center justify-between">
               <span class="text-gray-500">Program</span>
-              <span class="font-semibold text-[#714B67]">{{ submittedApp.program }}</span>
+              <span class="font-semibold text-brand">{{ submittedApp.program }}</span>
             </div>
             <div class="flex items-center justify-between">
               <span class="text-gray-500">Academic Year</span>
@@ -80,13 +95,13 @@
       <!-- Application Form Sheet -->
       <div v-else class="w-full max-w-2xl odoo-card overflow-hidden">
         <!-- Sheet Header -->
-        <div class="border-b border-[#E5E7EB] bg-[#F8F9FA] px-6 py-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="border-b border-line-soft bg-panel px-6 py-4 flex flex-wrap items-center justify-between gap-3">
           <div>
             <div class="flex items-center gap-2">
-              <span class="odoo-pill odoo-pill-plum">Fall 2026 Admissions</span>
+              <span class="odoo-pill odoo-pill-plum">{{ auth.schoolInfo.academic_term_label }} Admissions</span>
             </div>
             <h1 class="mt-1.5 text-lg font-bold text-gray-900">Apply for Admission</h1>
-            <p class="text-xs text-gray-500">Complete the form below to submit your application to Demo University.</p>
+            <p class="text-xs text-gray-500">Complete the form below to submit your application to {{ auth.schoolInfo.name }}.</p>
           </div>
           <OdooStatusBar
             :stages="['New', 'Applied', 'Approved']"
@@ -97,7 +112,7 @@
         <form class="p-6 sm:p-7 space-y-6" @submit.prevent="submitApplication">
           <!-- Section 1: Personal Details -->
           <div>
-            <h2 class="text-xs font-bold uppercase tracking-wider text-[#714B67] border-b border-[#E5E7EB] pb-1.5 mb-4">
+            <h2 class="text-base font-bold text-gray-900 border-b border-line-soft pb-2 mb-4">
               1. Personal Details
             </h2>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -157,7 +172,7 @@
 
           <!-- Section 2: Academic Program -->
           <div>
-            <h2 class="text-xs font-bold uppercase tracking-wider text-[#017E84] border-b border-[#E5E7EB] pb-1.5 mb-4">
+            <h2 class="text-base font-bold text-gray-900 border-b border-line-soft pb-2 mb-4">
               2. Academic Program
             </h2>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -197,7 +212,7 @@
             {{ errorMsg }}
           </div>
 
-          <div class="pt-2 border-t border-[#E5E7EB] flex items-center justify-end gap-3">
+          <div class="pt-2 border-t border-line-soft flex items-center justify-end gap-3">
             <router-link to="/login" class="odoo-btn-secondary">Cancel</router-link>
             <button type="submit" :disabled="submitting" class="odoo-btn-primary !px-5 !py-2">
               <span>{{ submitting ? 'Submitting Application...' : 'Submit Application' }}</span>
@@ -207,14 +222,57 @@
         </form>
       </div>
     </main>
+
+    <!-- Track Application Modal -->
+    <div v-if="trackOpen" class="fixed inset-0 z-50 bg-slate-900/50 modal-scrim flex items-center justify-center p-4">
+      <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-xl border border-line">
+        <h3 class="text-base font-bold text-gray-900">Track Your Application</h3>
+        <p class="text-xs text-gray-500 mt-1">Use the Application ID from your confirmation and the email you applied with.</p>
+        <form class="mt-4 space-y-3 text-xs" @submit.prevent="trackApplication">
+          <div>
+            <label for="track-id" class="block font-semibold text-gray-600 mb-1">Application ID</label>
+            <input id="track-id" v-model="trackForm.application_id" required type="text" placeholder="e.g., EDU-APP-2026-00001" class="odoo-input !text-xs" />
+          </div>
+          <div>
+            <label for="track-email" class="block font-semibold text-gray-600 mb-1">Email Address</label>
+            <input id="track-email" v-model="trackForm.email" required type="email" placeholder="applicant@example.com" class="odoo-input !text-xs" />
+          </div>
+
+          <div v-if="trackError" class="rounded-md bg-rose-50 border border-rose-200 px-3 py-2 font-medium text-rose-700">
+            {{ trackError }}
+          </div>
+          <div v-if="trackResult" class="rounded-lg bg-panel border border-line p-3.5 space-y-2">
+            <div class="flex items-center justify-between gap-3">
+              <span class="font-semibold text-gray-900">{{ trackResult.applicant_name }}</span>
+              <span class="odoo-pill" :class="trackPillClass(trackResult.application_status)">{{ trackResult.application_status }}</span>
+            </div>
+            <div class="text-gray-500">
+              {{ trackResult.program }} · {{ trackResult.academic_year }} · Applied {{ $date(trackResult.application_date) }}
+            </div>
+            <p class="text-gray-700">{{ trackResult.message }}</p>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-1">
+            <button type="button" @click="trackOpen = false" class="odoo-btn-secondary">Close</button>
+            <button type="submit" :disabled="tracking" class="odoo-btn-primary">
+              {{ tracking ? 'Checking...' : 'Check Status' }}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
+import CampusSphere from '@/components/CampusSphere.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
-import { GraduationCap, ArrowLeft, ArrowRight, CheckCircle2 } from 'lucide-vue-next'
+import { GraduationCap, ArrowLeft, ArrowRight, CheckCircle2, Search } from 'lucide-vue-next'
 import { portalCall } from '@/lib/api'
+import { useAuthStore } from '@/stores/auth'
 import OdooStatusBar from '@/components/odoo/OdooStatusBar.vue'
+
+const auth = useAuthStore()
 
 const options = reactive({
   programs: [],
@@ -230,8 +288,8 @@ const form = reactive({
   student_mobile_number: '',
   gender: '',
   date_of_birth: '',
-  program: 'BCA',
-  academic_year: '2026-27',
+  program: '',
+  academic_year: '',
   academic_term: '',
 })
 
@@ -285,5 +343,44 @@ function resetForm() {
   form.date_of_birth = ''
 }
 
-onMounted(loadOptions)
+const trackOpen = ref(false)
+const tracking = ref(false)
+const trackError = ref('')
+const trackResult = ref(null)
+const trackForm = reactive({ application_id: '', email: '' })
+
+function openTracker() {
+  trackError.value = ''
+  trackResult.value = null
+  if (submittedApp.value) {
+    trackForm.application_id = submittedApp.value.name
+    trackForm.email = submittedApp.value.student_email_id || ''
+  }
+  trackOpen.value = true
+}
+
+async function trackApplication() {
+  tracking.value = true
+  trackError.value = ''
+  trackResult.value = null
+  try {
+    trackResult.value = await portalCall('track_application', { ...trackForm })
+  } catch (err) {
+    trackError.value = err.message || 'Unable to check the application status'
+  } finally {
+    tracking.value = false
+  }
+}
+
+function trackPillClass(status) {
+  if (status === 'Approved') return 'odoo-pill-warning'
+  if (status === 'Admitted') return 'odoo-pill-success'
+  if (status === 'Rejected') return 'odoo-pill-danger'
+  return 'odoo-pill-info'
+}
+
+onMounted(() => {
+  auth.fetchSchoolInfo()
+  loadOptions()
+})
 </script>

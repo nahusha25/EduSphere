@@ -51,10 +51,10 @@
     </OdooControlPanel>
 
     <!-- Odoo General Settings Split Layout -->
-    <div class="max-w-6xl mx-auto flex flex-col lg:flex-row gap-5 items-start">
+    <div class="flex flex-col lg:flex-row gap-5 items-start">
       <!-- Left Category Rail -->
       <aside class="w-full lg:w-60 shrink-0 odoo-card overflow-hidden">
-        <div class="px-3.5 py-2.5 bg-[#F8F9FA] border-b border-[#DEE2E6] text-[11px] font-bold uppercase tracking-wider text-gray-500">
+        <div class="px-3.5 py-2.5 bg-panel border-b border-line text-2xs font-bold text-gray-500">
           Settings Categories
         </div>
         <nav class="p-1.5 flex lg:flex-col gap-1 overflow-x-auto">
@@ -66,7 +66,7 @@
             class="flex items-center gap-2.5 rounded-md px-3 py-2 text-xs font-medium whitespace-nowrap transition text-left w-full"
             :class="
               activeTab === tab.id
-                ? 'bg-[#F6EFF4] text-[#714B67] font-semibold border-l-2 border-l-[#714B67]'
+                ? 'bg-brand-soft text-brand font-semibold'
                 : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
             "
           >
@@ -80,15 +80,15 @@
       <div class="flex-1 min-w-0 w-full">
         <!-- TAB 1: EDUCATION DEFAULTS -->
         <div v-if="activeTab === 'defaults'" class="odoo-card overflow-hidden">
-          <div class="px-5 py-3.5 bg-[#F8F9FA] border-b border-[#DEE2E6] flex items-center justify-between">
+          <div class="px-5 py-3.5 bg-panel border-b border-line flex items-center justify-between">
             <div>
               <h3 class="text-sm font-bold text-gray-900">Education Defaults (Single DocType)</h3>
-              <p class="text-[11px] text-gray-500">Changes immediately sync to the portal header and enrollment defaults.</p>
+              <p class="text-2xs text-gray-500">Changes immediately sync to the portal header and enrollment defaults.</p>
             </div>
             <a
               href="/desk/education-settings"
               target="_blank"
-              class="text-xs font-semibold text-[#714B67] hover:underline"
+              class="text-xs font-semibold text-brand hover:underline"
             >
               Open in Desk ↗
             </a>
@@ -97,11 +97,11 @@
           <form @submit.prevent="saveDefaults" class="p-5 space-y-6">
             <!-- Section: Institution & Active Period -->
             <div>
-              <h4 class="text-[11px] font-bold uppercase tracking-wider text-[#714B67] bg-[#F8F9FA] border-y border-[#E5E7EB] -mx-5 px-5 py-2 mb-4">
+              <h4 class="text-sm font-bold text-gray-900 mb-4">
                 Institution & Active Academic Period
               </h4>
               <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div class="border-l-2 border-[#714B67]/40 pl-3.5">
+                <div class="min-w-0">
                   <label class="block text-xs font-semibold text-gray-700 mb-1">Institution Name / Abbreviation</label>
                   <input
                     v-model="defaultsForm.school_college_name_abbreviation"
@@ -111,7 +111,7 @@
                   />
                 </div>
 
-                <div class="border-l-2 border-[#714B67]/40 pl-3.5">
+                <div class="min-w-0">
                   <label class="block text-xs font-semibold text-gray-700 mb-1">Instructor Created By</label>
                   <select v-model="defaultsForm.instructor_created_by" class="odoo-input">
                     <option value="Full Name">Full Name</option>
@@ -120,7 +120,7 @@
                   </select>
                 </div>
 
-                <div class="border-l-2 border-[#017E84]/40 pl-3.5">
+                <div class="min-w-0">
                   <label class="block text-xs font-semibold text-gray-700 mb-1">Current Academic Year</label>
                   <select v-model="defaultsForm.current_academic_year" class="odoo-input">
                     <option value="">-- Select Academic Year --</option>
@@ -128,7 +128,7 @@
                   </select>
                 </div>
 
-                <div class="border-l-2 border-[#017E84]/40 pl-3.5">
+                <div class="min-w-0">
                   <label class="block text-xs font-semibold text-gray-700 mb-1">Current Academic Term</label>
                   <select v-model="defaultsForm.current_academic_term" class="odoo-input">
                     <option value="">-- Select Academic Term --</option>
@@ -138,7 +138,7 @@
                   </select>
                 </div>
 
-                <div class="border-l-2 border-gray-300 pl-3.5">
+                <div class="min-w-0">
                   <label class="block text-xs font-semibold text-gray-700 mb-1">Attendance Freeze Date</label>
                   <input v-model="defaultsForm.attendance_freeze_date" type="date" class="odoo-input" />
                 </div>
@@ -147,31 +147,31 @@
 
             <!-- Section: Validation & Workflow Toggles -->
             <div>
-              <h4 class="text-[11px] font-bold uppercase tracking-wider text-[#017E84] bg-[#F8F9FA] border-y border-[#E5E7EB] -mx-5 px-5 py-2 mb-4">
+              <h4 class="text-sm font-bold text-gray-900 mb-4">
                 Portal & Enrollment Rules
               </h4>
               <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                 <label
                   v-for="toggle in settingToggles"
                   :key="toggle.key"
-                  class="flex items-start justify-between gap-3 rounded-lg border border-[#E5E7EB] border-l-2 border-l-[#714B67]/50 p-3 cursor-pointer hover:bg-[#F8F9FA] transition"
+                  class="flex items-start justify-between gap-3 rounded-lg border border-line-soft p-3 cursor-pointer hover:bg-panel transition"
                 >
                   <div>
                     <div class="text-xs font-semibold text-gray-900">{{ toggle.label }}</div>
-                    <div class="text-[11px] text-gray-500 mt-0.5">{{ toggle.desc }}</div>
+                    <div class="text-2xs text-gray-500 mt-0.5">{{ toggle.desc }}</div>
                   </div>
                   <input
                     v-model="defaultsForm[toggle.key]"
                     type="checkbox"
                     :true-value="1"
                     :false-value="0"
-                    class="mt-0.5 h-4 w-4 rounded border-gray-300 text-[#714B67] focus:ring-[#714B67]"
+                    class="mt-0.5 h-4 w-4 rounded border-gray-300 text-brand focus:ring-brand"
                   />
                 </label>
               </div>
             </div>
 
-            <div class="flex justify-end pt-3 border-t border-[#E5E7EB]">
+            <div class="flex justify-end pt-3 border-t border-line-soft">
               <button type="submit" :disabled="savingDefaults" class="odoo-btn-primary">
                 <Save class="h-3.5 w-3.5" />
                 {{ savingDefaults ? 'Saving...' : 'Save Education Settings' }}
@@ -182,7 +182,7 @@
 
         <!-- TAB 2: ACADEMIC YEARS -->
         <div v-if="activeTab === 'years'" class="odoo-card overflow-hidden">
-          <div class="px-5 py-3.5 bg-[#F8F9FA] border-b border-[#DEE2E6] flex items-center justify-between">
+          <div class="px-5 py-3.5 bg-panel border-b border-line flex items-center justify-between">
             <h3 class="text-sm font-bold text-gray-900">Academic Years</h3>
             <button type="button" @click="openYearModal(null)" class="odoo-btn-primary !py-1">
               <Plus class="h-3.5 w-3.5" />
@@ -203,8 +203,8 @@
               <tbody>
                 <tr v-for="ay in yearsData.academic_years" :key="ay.name">
                   <td class="font-semibold text-gray-900">{{ ay.academic_year_name }}</td>
-                  <td class="text-gray-600 tabular-nums">{{ ay.year_start_date }}</td>
-                  <td class="text-gray-600 tabular-nums">{{ ay.year_end_date }}</td>
+                  <td class="text-gray-600 tabular-nums">{{ $date(ay.year_start_date) }}</td>
+                  <td class="text-gray-600 tabular-nums">{{ $date(ay.year_end_date) }}</td>
                   <td>
                     <span v-if="yearsData.active === ay.name" class="odoo-pill odoo-pill-success">Active</span>
                     <span v-else class="odoo-pill odoo-pill-neutral">Inactive</span>
@@ -214,7 +214,7 @@
                       v-if="yearsData.active !== ay.name"
                       type="button"
                       @click="setActiveYear(ay.name)"
-                      class="text-[#017E84] hover:underline font-semibold text-xs"
+                      class="text-tide hover:underline font-semibold text-xs"
                     >
                       Set as Active
                     </button>
@@ -228,7 +228,7 @@
                     <a
                       :href="`/desk/academic-year/${encodeURIComponent(ay.name)}`"
                       target="_blank"
-                      class="text-[#714B67] hover:underline font-semibold text-xs"
+                      class="text-brand hover:underline font-semibold text-xs"
                     >
                       Desk ↗
                     </a>
@@ -241,7 +241,7 @@
 
         <!-- TAB 3: ACADEMIC TERMS -->
         <div v-if="activeTab === 'terms'" class="odoo-card overflow-hidden">
-          <div class="px-5 py-3.5 bg-[#F8F9FA] border-b border-[#DEE2E6] flex items-center justify-between">
+          <div class="px-5 py-3.5 bg-panel border-b border-line flex items-center justify-between">
             <h3 class="text-sm font-bold text-gray-900">Academic Terms</h3>
             <button type="button" @click="openTermModal(null)" class="odoo-btn-primary !py-1">
               <Plus class="h-3.5 w-3.5" />
@@ -264,8 +264,8 @@
                 <tr v-for="at in termsData.academic_terms" :key="at.name">
                   <td class="font-semibold text-gray-900">{{ at.term_name }}</td>
                   <td class="text-gray-600">{{ at.academic_year }}</td>
-                  <td class="text-gray-600 tabular-nums">{{ at.term_start_date }}</td>
-                  <td class="text-gray-600 tabular-nums">{{ at.term_end_date }}</td>
+                  <td class="text-gray-600 tabular-nums">{{ $date(at.term_start_date) }}</td>
+                  <td class="text-gray-600 tabular-nums">{{ $date(at.term_end_date) }}</td>
                   <td>
                     <span v-if="termsData.active === at.name" class="odoo-pill odoo-pill-success">Active</span>
                     <span v-else class="odoo-pill odoo-pill-neutral">Inactive</span>
@@ -275,7 +275,7 @@
                       v-if="termsData.active !== at.name"
                       type="button"
                       @click="setActiveTerm(at.name)"
-                      class="text-[#017E84] hover:underline font-semibold text-xs"
+                      class="text-tide hover:underline font-semibold text-xs"
                     >
                       Set as Active
                     </button>
@@ -289,7 +289,7 @@
                     <a
                       :href="`/desk/academic-term/${encodeURIComponent(at.name)}`"
                       target="_blank"
-                      class="text-[#714B67] hover:underline font-semibold text-xs"
+                      class="text-brand hover:underline font-semibold text-xs"
                     >
                       Desk ↗
                     </a>
@@ -307,9 +307,9 @@
             <div class="flex items-center justify-between">
               <div>
                 <h3 class="text-sm font-bold text-gray-900">Departments</h3>
-                <p class="text-[11px] text-gray-500">Used by Programs, Courses, and Instructors.</p>
+                <p class="text-2xs text-gray-500">Used by Programs, Courses, and Instructors.</p>
               </div>
-              <a href="/desk/department" target="_blank" class="text-xs font-semibold text-[#714B67] hover:underline">
+              <a href="/desk/department" target="_blank" class="text-xs font-semibold text-brand hover:underline">
                 Desk ↗
               </a>
             </div>
@@ -324,7 +324,7 @@
               <button type="submit" :disabled="!newDepartmentName.trim()" class="odoo-btn-primary">Add</button>
             </form>
 
-            <div class="divide-y divide-[#E5E7EB] border-t border-[#E5E7EB]">
+            <div class="divide-y divide-line-soft border-t border-line-soft">
               <div
                 v-for="d in deptsData.departments"
                 :key="d.name"
@@ -332,12 +332,12 @@
               >
                 <div>
                   <div class="font-semibold text-gray-900">{{ d.department_name }}</div>
-                  <div class="text-[11px] text-gray-400">{{ d.name }}</div>
+                  <div class="text-2xs text-gray-400">{{ d.name }}</div>
                 </div>
                 <a
                   :href="`/desk/department/${encodeURIComponent(d.name)}`"
                   target="_blank"
-                  class="text-[#714B67] hover:underline font-semibold"
+                  class="text-brand hover:underline font-semibold"
                 >
                   Open in Desk ↗
                 </a>
@@ -350,9 +350,9 @@
             <div class="flex items-center justify-between">
               <div>
                 <h3 class="text-sm font-bold text-gray-900">Student Batch Names</h3>
-                <p class="text-[11px] text-gray-500">Used by Student Groups and Enrollments.</p>
+                <p class="text-2xs text-gray-500">Used by Student Groups and Enrollments.</p>
               </div>
-              <a href="/desk/student-batch-name" target="_blank" class="text-xs font-semibold text-[#714B67] hover:underline">
+              <a href="/desk/student-batch-name" target="_blank" class="text-xs font-semibold text-brand hover:underline">
                 Desk ↗
               </a>
             </div>
@@ -367,7 +367,7 @@
               <button type="submit" :disabled="!newBatchName.trim()" class="odoo-btn-primary">Add</button>
             </form>
 
-            <div class="divide-y divide-[#E5E7EB] border-t border-[#E5E7EB]">
+            <div class="divide-y divide-line-soft border-t border-line-soft">
               <div
                 v-for="b in deptsData.batches"
                 :key="b.name"
@@ -377,7 +377,7 @@
                 <a
                   :href="`/desk/student-batch-name/${encodeURIComponent(b.name)}`"
                   target="_blank"
-                  class="text-[#714B67] hover:underline font-semibold"
+                  class="text-brand hover:underline font-semibold"
                 >
                   Open in Desk ↗
                 </a>
@@ -392,9 +392,9 @@
     </div>
 
     <!-- MODAL: ACADEMIC YEAR -->
-    <div v-if="yearModal.open" class="fixed inset-0 z-50 bg-gray-900/50 backdrop-blur-[1px] flex items-center justify-center p-4">
-      <div class="bg-white rounded-xl max-w-md w-full shadow-2xl border border-[#DEE2E6] overflow-hidden">
-        <div class="px-5 py-3.5 bg-[#F8F9FA] border-b border-[#DEE2E6] flex items-center justify-between">
+    <div v-if="yearModal.open" class="fixed inset-0 z-50 bg-gray-900/50 modal-scrim flex items-center justify-center p-4">
+      <div class="bg-white rounded-xl max-w-md w-full shadow-2xl border border-line overflow-hidden">
+        <div class="px-5 py-3.5 bg-panel border-b border-line flex items-center justify-between">
           <h3 class="text-sm font-bold text-gray-900">
             {{ yearModal.originalName ? 'Edit Academic Year' : 'New Academic Year' }}
           </h3>
@@ -417,7 +417,7 @@
               <input v-model="yearModal.year_end_date" type="date" required class="odoo-input" />
             </div>
           </div>
-          <div class="flex justify-end gap-2 pt-3 border-t border-[#E5E7EB]">
+          <div class="flex justify-end gap-2 pt-3 border-t border-line-soft">
             <button type="button" @click="yearModal.open = false" class="odoo-btn-secondary">Cancel</button>
             <button type="submit" class="odoo-btn-primary">Save</button>
           </div>
@@ -426,9 +426,9 @@
     </div>
 
     <!-- MODAL: ACADEMIC TERM -->
-    <div v-if="termModal.open" class="fixed inset-0 z-50 bg-gray-900/50 backdrop-blur-[1px] flex items-center justify-center p-4">
-      <div class="bg-white rounded-xl max-w-md w-full shadow-2xl border border-[#DEE2E6] overflow-hidden">
-        <div class="px-5 py-3.5 bg-[#F8F9FA] border-b border-[#DEE2E6] flex items-center justify-between">
+    <div v-if="termModal.open" class="fixed inset-0 z-50 bg-gray-900/50 modal-scrim flex items-center justify-center p-4">
+      <div class="bg-white rounded-xl max-w-md w-full shadow-2xl border border-line overflow-hidden">
+        <div class="px-5 py-3.5 bg-panel border-b border-line flex items-center justify-between">
           <h3 class="text-sm font-bold text-gray-900">
             {{ termModal.originalName ? 'Edit Academic Term' : 'New Academic Term' }}
           </h3>
@@ -457,7 +457,7 @@
               <input v-model="termModal.term_end_date" type="date" required class="odoo-input" />
             </div>
           </div>
-          <div class="flex justify-end gap-2 pt-3 border-t border-[#E5E7EB]">
+          <div class="flex justify-end gap-2 pt-3 border-t border-line-soft">
             <button type="button" @click="termModal.open = false" class="odoo-btn-secondary">Cancel</button>
             <button type="submit" class="odoo-btn-primary">Save</button>
           </div>

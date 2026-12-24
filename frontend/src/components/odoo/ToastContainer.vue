@@ -1,6 +1,6 @@
 <template>
   <div
-    class="fixed top-14 right-4 z-[90] flex flex-col gap-2 w-80 max-w-[calc(100vw-2rem)] pointer-events-none print:hidden"
+    class="fixed top-20 right-4 z-[90] flex flex-col gap-2 w-80 max-w-[calc(100vw-2rem)] pointer-events-none print:hidden"
     aria-live="polite"
   >
     <transition-group
@@ -14,7 +14,7 @@
       <div
         v-for="t in toastStore.toasts"
         :key="t.id"
-        class="pointer-events-auto flex items-start gap-2.5 rounded-lg border bg-white px-3.5 py-2.5 shadow-lg"
+        class="pointer-events-auto flex items-start gap-2.5 rounded-xl border bg-white px-4 py-3 shadow-lg"
         :class="borderClass(t.type)"
       >
         <component :is="iconFor(t.type)" class="h-4 w-4 mt-0.5 shrink-0" :class="iconColorClass(t.type)" />
@@ -42,10 +42,10 @@ import { CheckCircle2, AlertCircle, Info, AlertTriangle, X } from 'lucide-vue-ne
 const toastStore = useToastStore()
 
 function borderClass(type) {
-  if (type === 'danger') return 'border-rose-200 border-l-4 border-l-rose-500'
-  if (type === 'warning') return 'border-amber-200 border-l-4 border-l-amber-500'
-  if (type === 'info') return 'border-teal-200 border-l-4 border-l-[#017E84]'
-  return 'border-emerald-200 border-l-4 border-l-emerald-600'
+  if (type === 'danger') return 'border-line'
+  if (type === 'warning') return 'border-line'
+  if (type === 'info') return 'border-line'
+  return 'border-line'
 }
 
 function iconFor(type) {
@@ -58,7 +58,7 @@ function iconFor(type) {
 function iconColorClass(type) {
   if (type === 'danger') return 'text-rose-600'
   if (type === 'warning') return 'text-amber-600'
-  if (type === 'info') return 'text-[#017E84]'
+  if (type === 'info') return 'text-tide'
   return 'text-emerald-600'
 }
 </script>

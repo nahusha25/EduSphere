@@ -1,5 +1,5 @@
 <template>
-  <div class="max-w-6xl mx-auto space-y-5">
+  <div class="space-y-5">
     <OdooControlPanel
       title="Attendance & Leaves"
       breadcrumb="Attendance"
@@ -28,36 +28,30 @@
       <span>{{ feedback }}</span>
     </div>
 
-    <!-- Top KPI Strip -->
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-      <div class="odoo-card border-t-2 border-t-[#017E84] p-4">
-        <p class="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Overall Attendance</p>
-        <p
-          class="mt-1.5 text-2xl font-bold tabular-nums"
-          :class="(summary.overall?.percentage ?? 0) < 75 && (summary.overall?.total ?? 0) > 0 ? 'text-rose-600' : 'text-[#017E84]'"
-        >
-          {{ summary.overall?.percentage ?? 0 }}%
-        </p>
-        <p class="mt-0.5 text-xs text-gray-500 tabular-nums">{{ summary.overall?.total ?? 0 }} total sessions</p>
+    <!-- Where the student stands against the 75% rule -->
+    <div v-if="summary.overall?.total" class="odoo-card p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center gap-6">
+      <RingGauge :percent="summary.overall.percentage" :size="132" :color="standing.ok ? '#0E9F6E' : '#E0364F'">
+        <span class="text-center">
+          <span class="block font-display text-2xl font-bold text-gray-900"><CountUp :value="summary.overall.percentage" suffix="%" /></span>
+          <span class="block text-xs text-gray-500">overall</span>
+        </span>
+      </RingGauge>
+      <div class="flex-1 min-w-0">
+        <h2 class="text-xl font-bold text-gray-900">{{ standing.title }}</h2>
+        <p class="mt-1.5 text-sm text-gray-600 max-w-xl">{{ standing.detail }}</p>
+        <div class="relative mt-5 mb-7 h-2.5 rounded-full bg-gray-100 max-w-xl">
+          <div class="h-full rounded-full transition-all duration-700" :class="standing.ok ? 'bg-emerald-600' : 'bg-rose-500'" :style="{ width: `${summary.overall.percentage}%` }" />
+          <span class="absolute -top-1 h-[18px] w-0.5 bg-gray-700" style="left: 75%" />
+          <span class="absolute top-5 -translate-x-1/2 text-2xs text-gray-600 whitespace-nowrap" style="left: 75%">75% needed</span>
+        </div>
       </div>
+    </div>
 
-      <div class="odoo-card border-t-2 border-t-emerald-500 p-4">
-        <p class="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Days Present</p>
-        <p class="mt-1.5 text-2xl font-bold text-gray-900 tabular-nums">{{ summary.overall?.present ?? 0 }}</p>
-        <p class="mt-0.5 text-xs text-emerald-600 font-medium">Attended</p>
-      </div>
-
-      <div class="odoo-card border-t-2 border-t-rose-500 p-4">
-        <p class="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Days Absent</p>
-        <p class="mt-1.5 text-2xl font-bold text-rose-600 tabular-nums">{{ summary.overall?.absent ?? 0 }}</p>
-        <p class="mt-0.5 text-xs text-gray-500">Unexcused absences</p>
-      </div>
-
-      <div class="odoo-card border-t-2 border-t-amber-500 p-4">
-        <p class="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Approved Leaves</p>
-        <p class="mt-1.5 text-2xl font-bold text-amber-600 tabular-nums">{{ summary.overall?.leave ?? 0 }}</p>
-        <p class="mt-0.5 text-xs text-gray-500">Excused leave days</p>
-      </div>
+    <!-- KPI Strip -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <StatCard :icon="CheckCircle2" label="Present" :value="summary.overall?.present ?? 0" tone="good" :hint="`Out of ${$plural(summary.overall?.total, 'session')}`" />
+      <StatCard :icon="XCircle" label="Absent" :value="summary.overall?.absent ?? 0" tone="bad" :hint="'Unexcused absences'" />
+      <StatCard :icon="CalendarOff" label="On leave" :value="summary.overall?.leave ?? 0" tone="warn" :hint="'Approved leave'" />
     </div>
 
     <!-- Calendar + Day Detail & Breakdown -->
@@ -67,7 +61,7 @@
         <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
           <div>
             <h3 class="text-sm font-semibold text-slate-900">Monthly Attendance Calendar</h3>
-            <p class="text-[11px] text-slate-500">Click any day tile to inspect attendance details</p>
+            <p class="text-2xs text-slate-500">Click any day tile to inspect attendance details</p>
           </div>
           <div class="flex items-center gap-2">
             <button
@@ -89,7 +83,7 @@
         </div>
 
         <div class="p-4">
-          <div class="grid grid-cols-7 gap-1.5 text-center text-[11px] font-semibold text-slate-500 mb-2">
+          <div class="grid grid-cols-7 gap-1.5 text-center text-2xs font-semibold text-slate-500 mb-2">
             <div v-for="d in ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']" :key="d">{{ d }}</div>
           </div>
 
@@ -104,7 +98,7 @@
               :class="[dayTileClass(day.status), selectedDay?.date === day.date ? 'ring-2 ring-indigo-500' : '']"
             >
               <span class="text-xs font-bold leading-none">{{ day.day }}</span>
-              <span class="text-[10px] font-semibold leading-none truncate">
+              <span class="text-3xs font-semibold leading-none truncate">
                 {{ shortDayStatus(day.status) }}
               </span>
             </button>
@@ -123,10 +117,10 @@
       <!-- Right Column: Selected Day + Breakdown -->
       <div class="space-y-4">
         <div class="bg-white border border-slate-200/80 rounded-xl p-4 shadow-sm">
-          <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-500">Day Details</h4>
+          <h4 class="text-xs font-semibold text-slate-500">Day Details</h4>
           <div v-if="selectedDay" class="mt-2 space-y-2">
             <div class="flex items-center justify-between">
-              <span class="text-sm font-bold text-slate-900">{{ selectedDay.date }}</span>
+              <span class="text-sm font-bold text-slate-900">{{ $date(selectedDay.date) }}</span>
               <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold" :class="dayBadgeClass(selectedDay.status)">
                 {{ selectedDay.status }}
               </span>
@@ -139,7 +133,7 @@
               >
                 <div>
                   <div class="font-semibold text-slate-800">{{ rec.course_name }}</div>
-                  <div class="text-[11px] text-slate-500">{{ rec.student_group }}</div>
+                  <div class="text-2xs text-slate-500">{{ rec.student_group }}</div>
                 </div>
                 <span class="font-semibold" :class="rec.status === 'Present' ? 'text-emerald-700' : rec.status === 'Absent' ? 'text-rose-700' : 'text-amber-700'">
                   {{ rec.status }}
@@ -152,7 +146,7 @@
         </div>
 
         <div class="bg-white border border-slate-200/80 rounded-xl p-4 shadow-sm">
-          <h4 class="text-xs font-semibold uppercase tracking-wider text-slate-500 mb-3">Subject / Section Breakdown</h4>
+          <h4 class="text-xs font-semibold text-slate-500 mb-3">Subject / Section Breakdown</h4>
           <div v-if="summary.breakdown?.length" class="space-y-3">
             <div v-for="item in summary.breakdown" :key="item.key" class="space-y-1">
               <div class="flex items-center justify-between text-xs">
@@ -168,7 +162,7 @@
                   :style="{ width: `${Math.min(100, item.percentage)}%` }"
                 />
               </div>
-              <div class="text-[11px] text-slate-500">
+              <div class="text-2xs text-slate-500">
                 {{ item.present }}/{{ item.total }} present · {{ item.absent }} absent · {{ item.leave }} leave
               </div>
             </div>
@@ -195,9 +189,7 @@
         </button>
       </div>
 
-      <div v-if="leavesLoading" class="p-8 text-center text-sm text-slate-500">
-        Loading leave applications...
-      </div>
+      <SkeletonRows v-if="leavesLoading" />
 
       <div v-else-if="!leaves.length" class="p-8 text-center text-sm text-slate-500">
         You haven't submitted any leave applications yet.
@@ -207,16 +199,16 @@
         <table class="min-w-full divide-y divide-slate-200 text-sm">
           <thead class="bg-slate-50/70">
             <tr>
-              <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Dates</th>
-              <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Days</th>
-              <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Reason</th>
-              <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Status</th>
-              <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">Action</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500">Dates</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500">Days</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500">Reason</th>
+              <th class="px-4 py-3 text-left text-xs font-semibold text-slate-500">Status</th>
+              <th class="px-4 py-3 text-right text-xs font-semibold text-slate-500">Action</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-slate-100 bg-white">
             <tr v-for="lv in leaves" :key="lv.name">
-              <td class="px-4 py-3 text-xs font-semibold text-slate-800">{{ lv.from_date }} → {{ lv.to_date }}</td>
+              <td class="px-4 py-3 text-xs font-semibold text-slate-800">{{ $date(lv.from_date) }} → {{ $date(lv.to_date) }}</td>
               <td class="px-4 py-3 text-xs text-slate-600">{{ lv.total_leave_days }}</td>
               <td class="px-4 py-3 text-xs text-slate-700 max-w-md">{{ lv.reason }}</td>
               <td class="px-4 py-3">
@@ -243,7 +235,7 @@
     </div>
 
     <!-- Apply for Leave Modal -->
-    <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+    <div v-if="showModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 modal-scrim p-4">
       <div class="w-full max-w-md rounded-2xl bg-white shadow-xl border border-slate-200 overflow-hidden">
         <div class="px-5 py-4 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
           <h3 class="text-sm font-bold text-slate-900">Apply for Leave</h3>
@@ -308,10 +300,15 @@
 </template>
 
 <script setup>
+import SkeletonRows from '@/components/SkeletonRows.vue'
+import StatCard from '@/components/StatCard.vue'
+import RingGauge from '@/components/RingGauge.vue'
+import CountUp from '@/components/CountUp.vue'
+import { plural } from '@/lib/format'
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { portalCall } from '@/lib/api'
 import OdooControlPanel from '@/components/odoo/OdooControlPanel.vue'
-import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Plus, X } from 'lucide-vue-next'
+import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Plus, X, XCircle, CalendarOff } from 'lucide-vue-next'
 
 const now = new Date()
 const currentYear = ref(now.getFullYear())
@@ -338,6 +335,26 @@ const form = ref({
 const monthLabel = computed(() => {
   const dt = new Date(currentYear.value, currentMonth.value - 1, 1)
   return dt.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })
+})
+
+// How far above or below the 75% rule the student is, counted in sessions
+const standing = computed(() => {
+  const { present = 0, total = 0, percentage = 0 } = summary.value.overall || {}
+  if (present >= total * 0.75) {
+    const spare = Math.floor(present / 0.75 - total)
+    return {
+      ok: true,
+      title: percentage >= 90 ? 'Excellent attendance' : 'You are on track',
+      detail: spare
+        ? `You can miss ${plural(spare, 'more session')} and still be at 75% or above.`
+        : 'You are right at the limit. Missing the next session would take you below 75%.',
+    }
+  }
+  return {
+    ok: false,
+    title: 'Attendance is below the minimum',
+    detail: `Attend the next ${plural(3 * total - 4 * present, 'session')} without a break to get back to 75%.`,
+  }
 })
 
 const leadingBlanks = computed(() => {

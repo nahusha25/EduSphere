@@ -1,10 +1,10 @@
 <template>
-  <div class="max-w-7xl mx-auto flex flex-col gap-4">
+  <div class="flex flex-col gap-4">
     <OdooControlPanel
       title="Gradebook"
       breadcrumb="Assessments"
       subtitle="Enter marks, preview grades live, save drafts, or publish results to students."
-      :record-count="`${plans.length} plan(s)`"
+      :record-count="`${$plural(plans.length, 'plan')}`"
     >
       <template #actions>
         <button type="button" @click="loadPlans" class="odoo-btn-secondary">
@@ -23,14 +23,14 @@
 
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       <!-- Left Plan Selector -->
-      <div class="lg:col-span-4 bg-white border border-slate-200/80 rounded-xl shadow-sm overflow-hidden">
+      <div class="lg:col-span-4 xl:col-span-3 bg-white border border-slate-200/80 rounded-xl shadow-sm overflow-hidden">
         <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
-          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-600">Assessment Plans</h3>
+          <h3 class="text-xs font-semibold text-slate-600">Assessment Plans</h3>
           <button type="button" @click="loadPlans" class="text-xs font-semibold text-indigo-600 hover:underline">
             Refresh
           </button>
         </div>
-        <div v-if="loadingPlans" class="p-6 text-center text-sm text-slate-500">Loading plans...</div>
+        <SkeletonRows v-if="loadingPlans" />
         <div v-else-if="!plans.length" class="p-6 text-center text-sm text-slate-500">
           No submitted assessment plans assigned to you.
         </div>
@@ -41,21 +41,21 @@
             type="button"
             @click="selectPlan(p.name)"
             class="w-full text-left px-4 py-3.5 transition-colors flex flex-col gap-1.5"
-            :class="selectedPlanName === p.name ? 'bg-indigo-50/70 border-l-4 border-indigo-600' : 'hover:bg-slate-50'"
+            :class="selectedPlanName === p.name ? 'bg-brand-soft' : 'hover:bg-slate-50'"
           >
             <div class="flex items-start justify-between gap-2">
               <div class="text-sm font-semibold text-slate-900 leading-snug">{{ p.assessment_name }}</div>
               <span
-                class="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold"
+                class="shrink-0 rounded-full px-2 py-0.5 text-3xs font-semibold"
                 :class="progressBadgeClass(p)"
               >
                 {{ progressLabel(p) }}
               </span>
             </div>
             <div class="text-xs text-slate-600 truncate">{{ p.course_name }}</div>
-            <div class="flex flex-wrap items-center gap-2 text-[11px] text-slate-500">
+            <div class="flex flex-wrap items-center gap-2 text-2xs text-slate-500">
               <span class="rounded bg-slate-100 px-1.5 py-0.5 font-medium text-slate-700">{{ p.student_group }}</span>
-              <span>{{ p.schedule_date }}</span>
+              <span>{{ $date(p.schedule_date) }}</span>
               <span v-if="p.room_name">· {{ p.room_name }}</span>
             </div>
           </button>
@@ -63,16 +63,14 @@
       </div>
 
       <!-- Right Spreadsheet Marks Grid -->
-      <div class="lg:col-span-8 bg-white border border-slate-200/80 rounded-xl shadow-sm overflow-hidden">
+      <div class="lg:col-span-8 xl:col-span-9 bg-white border border-slate-200/80 rounded-xl shadow-sm overflow-hidden">
         <div v-if="!selectedPlanName" class="p-12 text-center text-sm text-slate-500">
           Select an assessment plan from the left to open the gradebook sheet.
         </div>
-        <div v-else-if="loadingSheet" class="p-12 text-center text-sm text-slate-500">
-          Loading student roster and scores...
-        </div>
+        <SkeletonRows v-else-if="loadingSheet" />
         <template v-else-if="sheet">
           <!-- Sheet Header & Toolbar -->
-          <div class="px-5 py-3.5 bg-[#F8F9FA] border-b border-[#DEE2E6] flex flex-wrap items-center justify-between gap-3">
+          <div class="px-5 py-3.5 bg-panel border-b border-line flex flex-wrap items-center justify-between gap-3">
             <div>
               <div class="flex items-center gap-2">
                 <h3 class="text-sm font-bold text-gray-900">{{ sheet.plan.assessment_name }}</h3>
@@ -80,7 +78,7 @@
                   {{ sheet.plan.student_group }}
                 </span>
               </div>
-              <p class="text-[11px] text-gray-500 mt-0.5 tabular-nums">
+              <p class="text-2xs text-gray-500 mt-0.5 tabular-nums">
                 {{ sheet.plan.course_name }} · Max Score: {{ sheet.plan.maximum_assessment_score }} · Scale: {{ sheet.plan.grading_scale }}
               </p>
             </div>
@@ -115,7 +113,7 @@
 
           <!-- Marks Grid -->
           <div class="overflow-x-auto max-h-[580px] overflow-y-auto">
-            <table class="odoo-table">
+            <table class="odoo-table odoo-table-tight">
               <thead class="sticky top-0 z-10">
                 <tr>
                   <th class="w-16">Roll</th>
@@ -126,7 +124,7 @@
                     class="w-32 text-center"
                   >
                     <div>{{ crit.assessment_criteria }}</div>
-                    <div class="text-[10px] font-normal text-gray-400">/ {{ crit.maximum_score }}</div>
+                    <div class="text-3xs font-normal text-gray-400">/ {{ crit.maximum_score }}</div>
                   </th>
                   <th class="w-20 text-center">Total</th>
                   <th class="w-16 text-center">%</th>
@@ -139,8 +137,12 @@
                 <tr v-for="(row, rIdx) in rows" :key="row.student" class="hover:bg-slate-50/60">
                   <td class="px-4 py-2.5 text-xs font-semibold text-slate-500">{{ row.roll_number }}</td>
                   <td class="px-4 py-2.5">
-                    <div class="text-sm font-medium text-slate-900">{{ row.student_name }}</div>
-                    <div class="text-[11px] text-slate-400">{{ row.student }}</div>
+<div class="flex items-center gap-3">
+                    <PersonAvatar :name="row.student_name" />
+                    <div class="min-w-0"><div class="text-sm font-medium text-slate-900">{{ row.student_name }}</div>
+                    <div class="text-2xs text-slate-400 whitespace-nowrap">{{ row.student }}</div>
+                    </div>
+                    </div>
                   </td>
                   <td
                     v-for="(crit, cIdx) in sheet.criteria"
@@ -182,7 +184,7 @@
                   </td>
                   <td class="px-3 py-2.5 text-center">
                     <span
-                      class="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold"
+                      class="inline-flex items-center whitespace-nowrap rounded-md px-2 py-0.5 text-2xs font-semibold"
                       :class="statusClass(row.status_label)"
                     >
                       {{ row.status_label }}
@@ -205,11 +207,11 @@
     </div>
 
     <!-- Publish Confirmation Modal -->
-    <div v-if="confirmPublish" class="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div v-if="confirmPublish" class="fixed inset-0 z-50 bg-slate-900/50 modal-scrim flex items-center justify-center p-4">
       <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200">
         <h3 class="text-base font-bold text-slate-900">Publish Grades?</h3>
         <p class="mt-2 text-sm text-slate-600">
-          You are about to publish grades for <strong>{{ scoredCount }}</strong> student(s) in
+          You are about to publish grades for <strong>{{ $plural(scoredCount, 'student') }}</strong> in
           <strong>{{ sheet?.plan?.assessment_name }}</strong>. Published grades are immediately visible to students on their Grades & Transcript page.
         </p>
         <div class="mt-5 flex justify-end gap-2.5">
@@ -235,6 +237,9 @@
 </template>
 
 <script setup>
+import { plural } from '@/lib/format'
+import PersonAvatar from '@/components/PersonAvatar.vue'
+import SkeletonRows from '@/components/SkeletonRows.vue'
 import { computed, onMounted, ref } from 'vue'
 import { portalCall } from '@/lib/api'
 import OdooControlPanel from '@/components/odoo/OdooControlPanel.vue'
@@ -392,7 +397,7 @@ async function saveScores(action) {
     confirmPublish.value = false
     toast.value =
       action === 'publish'
-        ? `Published ${res.published} student grade(s) successfully.`
+        ? `Published ${plural(res.published, 'student grade')}.`
         : `Saved draft grades (${res.created} created, ${res.updated} updated, ${res.amended} amended).`
     await selectPlan(selectedPlanName.value)
     plans.value = await portalCall('get_gradebook_plans')

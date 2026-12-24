@@ -1,5 +1,5 @@
 <template>
-  <div class="max-w-7xl mx-auto flex flex-col gap-4">
+  <div class="flex flex-col gap-4">
     <OdooControlPanel
       title="Exams, Analytics & Batch Promotion"
       breadcrumb="Exams"
@@ -21,8 +21,8 @@
             class="rounded-md px-3 py-1.5 text-xs font-medium border transition"
             :class="
               activeTab === tab.id
-                ? 'bg-[#714B67] text-white border-[#714B67]'
-                : 'bg-[#F8F9FA] text-gray-600 border-[#DEE2E6] hover:bg-gray-100'
+                ? 'bg-brand text-white border-brand'
+                : 'bg-panel text-gray-600 border-line hover:bg-gray-100'
             "
           >
             {{ tab.label }}
@@ -43,26 +43,19 @@
     <div v-if="activeTab === 'schedule'" class="flex flex-col gap-4">
       <div class="bg-white border border-slate-200/80 rounded-xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
         <div class="flex flex-wrap items-center gap-2.5">
-          <select v-model="schedFilter.program" @change="loadPlans" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700">
+          <select v-model="schedFilter.program" @change="loadPlans" class="rounded-lg border border-slate-200 pl-3 pr-8 py-1.5 text-xs font-medium text-slate-700">
             <option value="All">All Programs</option>
             <option v-for="p in setup.programs || []" :key="p.name" :value="p.name">{{ p.program_name }}</option>
           </select>
-          <select v-model="schedFilter.student_group" @change="loadPlans" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700">
+          <select v-model="schedFilter.student_group" @change="loadPlans" class="rounded-lg border border-slate-200 pl-3 pr-8 py-1.5 text-xs font-medium text-slate-700">
             <option value="All">All Sections</option>
             <option v-for="s in filteredFilterSections" :key="s.name" :value="s.name">{{ s.student_group_name }}</option>
           </select>
-          <select v-model="schedFilter.assessment_group" @change="loadPlans" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700">
+          <select v-model="schedFilter.assessment_group" @change="loadPlans" class="rounded-lg border border-slate-200 pl-3 pr-8 py-1.5 text-xs font-medium text-slate-700">
             <option value="All">All Exam Groups</option>
             <option v-for="g in leafAssessmentGroups" :key="g.name" :value="g.name">{{ g.assessment_group_name }}</option>
           </select>
         </div>
-        <button
-          type="button"
-          @click="openScheduleModal"
-          class="rounded-xl bg-[#0f172a] hover:bg-slate-800 px-4 py-2 text-xs font-semibold text-white shadow-sm transition"
-        >
-          + Schedule Exam
-        </button>
       </div>
 
       <div class="odoo-card overflow-hidden">
@@ -85,14 +78,14 @@
               <tr v-for="p in plans" :key="p.name" class="hover:bg-slate-50/70">
                 <td class="px-5 py-3.5">
                   <div class="font-semibold text-slate-900">{{ p.assessment_name }}</div>
-                  <div class="text-[11px] text-slate-500">{{ p.assessment_group }} · Max {{ p.maximum_assessment_score }}</div>
+                  <div class="text-2xs text-slate-500">{{ p.assessment_group }} · Max {{ p.maximum_assessment_score }}</div>
                 </td>
                 <td class="px-4 py-3.5">
                   <div class="text-xs font-semibold text-slate-800">{{ p.student_group }}</div>
                   <div class="text-xs text-slate-500">{{ p.course_name }}</div>
                 </td>
                 <td class="px-4 py-3.5 text-xs text-slate-700">
-                  <div class="font-semibold">{{ p.schedule_date }}</div>
+                  <div class="font-semibold">{{ $date(p.schedule_date) }}</div>
                   <div class="text-slate-500">{{ p.from_time }} – {{ p.to_time }}</div>
                 </td>
                 <td class="px-4 py-3.5 text-xs text-slate-700">
@@ -100,7 +93,7 @@
                   <div class="text-slate-500">{{ p.examiner_name || 'Unassigned' }}</div>
                 </td>
                 <td class="px-4 py-3.5">
-                  <div class="flex justify-between text-[11px] font-semibold text-slate-600 mb-1">
+                  <div class="flex justify-between text-2xs font-semibold text-slate-600 mb-1">
                     <span>{{ p.published_count }} / {{ p.total_students }} Pub</span>
                     <span v-if="p.draft_count">{{ p.draft_count }} Draft</span>
                   </div>
@@ -116,14 +109,14 @@
                     <a
                       :href="`/desk/assessment-plan/${p.name}`"
                       target="_blank"
-                      class="rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                      class="whitespace-nowrap rounded-md border border-slate-200 px-2.5 py-1 text-2xs font-semibold text-slate-700 hover:bg-slate-50"
                     >
                       Open in Desk ↗
                     </a>
                     <button
                       type="button"
                       @click="cancelPlan(p)"
-                      class="rounded-md border border-rose-200 px-2.5 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50"
+                      class="rounded-md border border-rose-200 px-2.5 py-1 text-2xs font-semibold text-rose-600 hover:bg-rose-50"
                     >
                       Cancel
                     </button>
@@ -139,15 +132,15 @@
     <!-- TAB 2: PERFORMANCE ANALYTICS -->
     <div v-if="activeTab === 'analytics'" class="flex flex-col gap-5">
       <div class="bg-white border border-slate-200/80 rounded-xl p-4 shadow-sm flex flex-wrap items-center gap-2.5">
-        <select v-model="analyticsFilter.program" @change="loadAnalytics" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700">
+        <select v-model="analyticsFilter.program" @change="loadAnalytics" class="rounded-lg border border-slate-200 pl-3 pr-8 py-1.5 text-xs font-medium text-slate-700">
           <option value="All">All Programs</option>
           <option v-for="p in setup.programs || []" :key="p.name" :value="p.name">{{ p.program_name }}</option>
         </select>
-        <select v-model="analyticsFilter.student_group" @change="loadAnalytics" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700">
+        <select v-model="analyticsFilter.student_group" @change="loadAnalytics" class="rounded-lg border border-slate-200 pl-3 pr-8 py-1.5 text-xs font-medium text-slate-700">
           <option value="All">All Sections</option>
           <option v-for="s in setup.sections || []" :key="s.name" :value="s.name">{{ s.student_group_name }}</option>
         </select>
-        <select v-model="analyticsFilter.assessment_group" @change="loadAnalytics" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-medium text-slate-700">
+        <select v-model="analyticsFilter.assessment_group" @change="loadAnalytics" class="rounded-lg border border-slate-200 pl-3 pr-8 py-1.5 text-xs font-medium text-slate-700">
           <option value="All">All Exam Groups</option>
           <option v-for="g in leafAssessmentGroups" :key="g.name" :value="g.name">{{ g.assessment_group_name }}</option>
         </select>
@@ -155,47 +148,18 @@
 
       <!-- KPI Strip -->
       <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div class="bg-white border border-slate-200/80 rounded-xl p-5 shadow-sm">
-          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Pass Rate</p>
-          <p class="mt-2 text-3xl font-bold text-emerald-600">{{ analytics.kpis?.pass_rate ?? 0 }}%</p>
-          <p class="mt-1 text-xs text-slate-500">≥ 40% passing threshold</p>
-        </div>
-        <div class="bg-white border border-slate-200/80 rounded-xl p-5 shadow-sm">
-          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Campus Average</p>
-          <p class="mt-2 text-3xl font-bold text-slate-900">{{ analytics.kpis?.avg_percentage ?? 0 }}%</p>
-          <p class="mt-1 text-xs text-slate-500">Across all published results</p>
-        </div>
-        <div class="bg-white border border-slate-200/80 rounded-xl p-5 shadow-sm">
-          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Graded Results</p>
-          <p class="mt-2 text-3xl font-bold text-indigo-600">{{ analytics.kpis?.total_results ?? 0 }}</p>
-          <p class="mt-1 text-xs text-slate-500">Submitted Assessment Results</p>
-        </div>
-        <div class="bg-white border border-slate-200/80 rounded-xl p-5 shadow-sm">
-          <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">At-Risk Students</p>
-          <p class="mt-2 text-3xl font-bold" :class="(analytics.kpis?.at_risk_count || 0) > 0 ? 'text-rose-600' : 'text-emerald-600'">
-            {{ analytics.kpis?.at_risk_count ?? 0 }}
-          </p>
-          <p class="mt-1 text-xs text-slate-500">Grade F or &lt; 40% avg</p>
-        </div>
+        <StatCard :icon="CheckCircle2" label="Pass rate" :value="analytics.kpis?.pass_rate ?? 0" tone="good" suffix="%" :meter="analytics.kpis?.pass_rate ?? 0" :hint="'40% needed to pass'" />
+        <StatCard :icon="Percent" label="Campus average" :value="analytics.kpis?.avg_percentage ?? 0" tone="brand" suffix="%" :meter="analytics.kpis?.avg_percentage ?? 0" :hint="'Across all published results'" />
+        <StatCard :icon="FileText" label="Graded results" :value="analytics.kpis?.total_results ?? 0" tone="tide" :hint="'Published so far'" />
+        <StatCard :icon="AlertTriangle" label="At-risk students" :value="analytics.kpis?.at_risk_count ?? 0" :tone="analytics.kpis?.at_risk_count ? 'bad' : 'good'" :hint="'Grade F or below 40%'" />
       </div>
 
       <!-- Grade Distribution + At-Risk -->
       <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
         <div class="bg-white border border-slate-200/80 rounded-xl p-5 shadow-sm">
-          <h3 class="text-sm font-semibold text-slate-900 mb-4">Grade Distribution</h3>
-          <div class="space-y-2.5">
-            <div v-for="item in analytics.grade_distribution || []" :key="item.grade" class="flex items-center gap-3 text-xs">
-              <span class="w-8 font-bold text-slate-700">{{ item.grade }}</span>
-              <div class="flex-1 h-5 rounded-md bg-slate-100 overflow-hidden">
-                <div
-                  class="h-full rounded-md transition-all"
-                  :class="item.grade === 'F' ? 'bg-rose-500' : 'bg-indigo-600'"
-                  :style="{ width: `${maxGradeCount ? Math.round((item.count / maxGradeCount) * 100) : 0}%` }"
-                />
-              </div>
-              <span class="w-10 text-right font-semibold text-slate-700">{{ item.count }}</span>
-            </div>
-          </div>
+          <h3 class="text-lg font-bold text-slate-900">Grade distribution</h3>
+          <p class="text-sm text-slate-500 mb-5">Results at each grade</p>
+          <ColumnChart :bars="gradeBars" :height="230" label="Grade distribution" />
         </div>
 
         <div class="bg-white border border-slate-200/80 rounded-xl shadow-sm overflow-hidden">
@@ -225,7 +189,7 @@
         </div>
         <div class="overflow-x-auto">
           <table class="w-full text-left text-sm">
-            <thead class="border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <thead class="border-b border-slate-200 text-2xs font-semibold text-slate-500">
               <tr>
                 <th class="px-5 py-3">Course</th>
                 <th class="px-4 py-3 text-center">Graded</th>
@@ -239,7 +203,14 @@
               <tr v-for="c in analytics.course_breakdown || []" :key="c.course" class="hover:bg-slate-50/70">
                 <td class="px-5 py-3 font-semibold text-slate-900">{{ c.course_name }}</td>
                 <td class="px-4 py-3 text-center text-slate-600">{{ c.graded_count }}</td>
-                <td class="px-4 py-3 text-center font-semibold text-slate-900">{{ c.avg_pct }}%</td>
+                <td class="px-4 py-3">
+                  <div class="flex items-center justify-center gap-3">
+                    <span class="h-2 w-28 rounded-full bg-brand-soft overflow-hidden hidden sm:block">
+                      <span class="block h-full rounded-full bg-brand" :style="{ width: `${c.avg_pct}%` }" />
+                    </span>
+                    <span class="font-semibold text-slate-900 tabular-nums">{{ c.avg_pct }}%</span>
+                  </div>
+                </td>
                 <td class="px-4 py-3 text-center">
                   <span class="rounded-full bg-emerald-50 text-emerald-700 px-2.5 py-0.5 text-xs font-semibold">{{ c.pass_rate }}%</span>
                 </td>
@@ -261,7 +232,7 @@
           <button
             type="button"
             @click="openScaleModal(null)"
-            class="rounded-lg bg-[#0f172a] px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+            class="rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-hover"
           >
             + New Grading Scale
           </button>
@@ -277,14 +248,14 @@
                 <button
                   type="button"
                   @click="openScaleModal(gs)"
-                  class="rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                  class="whitespace-nowrap rounded-md border border-slate-200 px-2.5 py-1 text-2xs font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   Edit
                 </button>
                 <a
                   :href="`/desk/grading-scale/${gs.name}`"
                   target="_blank"
-                  class="rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                  class="whitespace-nowrap rounded-md border border-slate-200 px-2.5 py-1 text-2xs font-semibold text-slate-700 hover:bg-slate-50"
                 >
                   Open in Desk ↗
                 </a>
@@ -308,7 +279,7 @@
         <div class="bg-white border border-slate-200/80 rounded-xl shadow-sm overflow-hidden">
           <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
             <h3 class="text-sm font-semibold text-slate-900">Assessment Criteria</h3>
-            <a href="/desk/assessment-criteria" target="_blank" class="text-[11px] font-semibold text-indigo-600 hover:underline">
+            <a href="/desk/assessment-criteria" target="_blank" class="text-2xs font-semibold text-indigo-600 hover:underline">
               Open in Desk ↗
             </a>
           </div>
@@ -322,7 +293,7 @@
             <button
               type="button"
               @click="addCriteria"
-              class="rounded-lg bg-[#0f172a] px-3 py-1.5 text-xs font-semibold text-white"
+              class="rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white"
             >
               Add
             </button>
@@ -341,7 +312,7 @@
         <div class="bg-white border border-slate-200/80 rounded-xl shadow-sm overflow-hidden">
           <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
             <h3 class="text-sm font-semibold text-slate-900">Assessment Groups</h3>
-            <a href="/desk/assessment-group" target="_blank" class="text-[11px] font-semibold text-indigo-600 hover:underline">
+            <a href="/desk/assessment-group" target="_blank" class="text-2xs font-semibold text-indigo-600 hover:underline">
               Open in Desk ↗
             </a>
           </div>
@@ -355,7 +326,7 @@
             <button
               type="button"
               @click="addGroup"
-              class="rounded-lg bg-[#0f172a] px-3 py-1.5 text-xs font-semibold text-white"
+              class="rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white"
             >
               Add
             </button>
@@ -377,42 +348,49 @@
     <div v-if="activeTab === 'promotion'" class="flex flex-col gap-5">
       <div class="bg-white border border-slate-200/80 rounded-xl p-5 shadow-sm">
         <h3 class="text-sm font-bold text-slate-900 mb-3">Batch Term Promotion (Program Enrollment Tool)</h3>
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 items-end">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-3 items-end">
           <div>
-            <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Source Year</label>
-            <select v-model="promo.source_year" class="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs">
+            <label class="block text-2xs font-semibold text-slate-500 mb-1">Source Year</label>
+            <select v-model="promo.source_year" class="w-full rounded-lg border border-slate-200 pl-3 pr-8.5 py-2 text-xs">
               <option v-for="y in setup.academic_years || []" :key="y.name" :value="y.name">{{ y.name }}</option>
             </select>
           </div>
           <div>
-            <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Source Term</label>
-            <select v-model="promo.source_term" class="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs">
-              <option v-for="t in setup.academic_terms || []" :key="t.name" :value="t.name">{{ t.term_name }}</option>
+            <label class="block text-2xs font-semibold text-slate-500 mb-1">Source Term</label>
+            <select v-model="promo.source_term" class="w-full rounded-lg border border-slate-200 pl-3 pr-8.5 py-2 text-xs">
+              <option v-for="t in setup.academic_terms || []" :key="t.name" :value="t.name">{{ termLabel(t) }}</option>
             </select>
           </div>
           <div>
-            <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Program</label>
-            <select v-model="promo.program" class="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs">
+            <label class="block text-2xs font-semibold text-slate-500 mb-1">Program</label>
+            <select v-model="promo.program" class="w-full rounded-lg border border-slate-200 pl-3 pr-8.5 py-2 text-xs">
               <option v-for="p in setup.programs || []" :key="p.name" :value="p.name">{{ p.program_name }}</option>
             </select>
           </div>
           <div>
-            <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Section Filter</label>
-            <select v-model="promo.student_group" class="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs">
+            <label class="block text-2xs font-semibold text-slate-500 mb-1">Section Filter</label>
+            <select v-model="promo.student_group" class="w-full rounded-lg border border-slate-200 pl-3 pr-8.5 py-2 text-xs">
               <option value="All">All Sections</option>
               <option v-for="s in promoSections" :key="s.name" :value="s.name">{{ s.student_group_name }}</option>
             </select>
           </div>
           <div>
-            <label class="block text-[11px] font-semibold text-slate-500 uppercase mb-1">Target Term</label>
-            <select v-model="promo.target_term" class="w-full rounded-lg border border-slate-200 px-2.5 py-2 text-xs">
-              <option v-for="t in setup.academic_terms || []" :key="t.name" :value="t.name">{{ t.term_name }}</option>
+            <label class="block text-2xs font-semibold text-slate-500 mb-1">Target Term</label>
+            <select v-model="promo.target_term" class="w-full rounded-lg border border-slate-200 pl-3 pr-8.5 py-2 text-xs">
+              <option v-for="t in setup.academic_terms || []" :key="t.name" :value="t.name">{{ termLabel(t) }}</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-2xs font-semibold text-slate-500 mb-1">Target Section</label>
+            <select v-model="promo.target_group" class="w-full rounded-lg border border-slate-200 pl-3 pr-8.5 py-2 text-xs">
+              <option value="">Keep Existing</option>
+              <option v-for="s in promoSections" :key="s.name" :value="s.name">{{ s.student_group_name }}</option>
             </select>
           </div>
           <button
             type="button"
             @click="loadCandidates"
-            class="rounded-lg bg-[#0f172a] hover:bg-slate-800 px-4 py-2 text-xs font-semibold text-white"
+            class="rounded-lg bg-brand hover:bg-brand-hover px-4 py-2 text-xs font-semibold text-white"
           >
             Load Candidates
           </button>
@@ -452,7 +430,7 @@
 
         <div class="overflow-x-auto">
           <table class="w-full text-left text-sm">
-            <thead class="border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <thead class="border-b border-slate-200 text-2xs font-semibold text-slate-500">
               <tr>
                 <th class="px-5 py-3 w-10"></th>
                 <th class="px-4 py-3">Student</th>
@@ -480,15 +458,19 @@
                   />
                 </td>
                 <td class="px-4 py-3">
-                  <div class="font-semibold text-slate-900">{{ c.student_name }}</div>
-                  <div class="text-[11px] text-slate-400">{{ c.student }}</div>
+<div class="flex items-center gap-3">
+                  <PersonAvatar :name="c.student_name" />
+                  <div class="min-w-0"><div class="font-semibold text-slate-900">{{ c.student_name }}</div>
+                  <div class="text-2xs text-slate-400">{{ c.student }}</div>
+                  </div>
+                  </div>
                 </td>
                 <td class="px-4 py-3 text-xs text-slate-700">{{ c.section }}</td>
                 <td class="px-4 py-3 text-center text-xs font-semibold text-slate-700">{{ c.attendance_pct }}%</td>
                 <td class="px-4 py-3 text-center text-xs font-semibold text-slate-700">{{ c.exam_avg_pct }}%</td>
                 <td class="px-4 py-3 text-center">
                   <span
-                    class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                    class="rounded-full px-2.5 py-0.5 text-2xs font-semibold"
                     :class="
                       c.exam_status === 'Pass'
                         ? 'bg-emerald-50 text-emerald-700'
@@ -514,13 +496,13 @@
     </div>
 
     <!-- Schedule Exam Modal -->
-    <div v-if="showScheduleModal" class="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 overflow-y-auto">
+    <div v-if="showScheduleModal" class="fixed inset-0 z-50 bg-slate-900/50 modal-scrim flex items-center justify-center p-4 overflow-y-auto">
       <div class="bg-white rounded-2xl max-w-2xl w-full p-6 shadow-xl border border-slate-200 my-8">
         <h3 class="text-base font-bold text-slate-900">Schedule New Exam (Assessment Plan)</h3>
         <div class="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
           <div>
             <label class="block font-semibold text-slate-600 mb-1">Section *</label>
-            <select v-model="examForm.student_group" class="w-full rounded-lg border border-slate-200 px-3 py-2">
+            <select v-model="examForm.student_group" class="w-full rounded-lg border border-slate-200 pl-3 pr-8 py-2">
               <option value="">Select Section</option>
               <option v-for="s in setup.sections || []" :key="s.name" :value="s.name">
                 {{ s.student_group_name }} ({{ s.program }})
@@ -529,7 +511,7 @@
           </div>
           <div>
             <label class="block font-semibold text-slate-600 mb-1">Course *</label>
-            <select v-model="examForm.course" class="w-full rounded-lg border border-slate-200 px-3 py-2">
+            <select v-model="examForm.course" class="w-full rounded-lg border border-slate-200 pl-3 pr-8 py-2">
               <option value="">Select Course</option>
               <option v-for="c in modalCourses" :key="c.course || c.name" :value="c.course || c.name">
                 {{ c.course_name }}
@@ -538,13 +520,13 @@
           </div>
           <div>
             <label class="block font-semibold text-slate-600 mb-1">Assessment Group *</label>
-            <select v-model="examForm.assessment_group" class="w-full rounded-lg border border-slate-200 px-3 py-2">
+            <select v-model="examForm.assessment_group" class="w-full rounded-lg border border-slate-200 pl-3 pr-8 py-2">
               <option v-for="g in leafAssessmentGroups" :key="g.name" :value="g.name">{{ g.assessment_group_name }}</option>
             </select>
           </div>
           <div>
             <label class="block font-semibold text-slate-600 mb-1">Grading Scale *</label>
-            <select v-model="examForm.grading_scale" class="w-full rounded-lg border border-slate-200 px-3 py-2">
+            <select v-model="examForm.grading_scale" class="w-full rounded-lg border border-slate-200 pl-3 pr-8 py-2">
               <option v-for="gs in setup.grading_scales || []" :key="gs.name" :value="gs.name">{{ gs.grading_scale_name }}</option>
             </select>
           </div>
@@ -564,14 +546,14 @@
           </div>
           <div>
             <label class="block font-semibold text-slate-600 mb-1">Examiner</label>
-            <select v-model="examForm.examiner" class="w-full rounded-lg border border-slate-200 px-3 py-2">
+            <select v-model="examForm.examiner" class="w-full rounded-lg border border-slate-200 pl-3 pr-8 py-2">
               <option value="">Select Instructor</option>
               <option v-for="inst in setup.instructors || []" :key="inst.name" :value="inst.name">{{ inst.instructor_name }}</option>
             </select>
           </div>
           <div>
             <label class="block font-semibold text-slate-600 mb-1">Room</label>
-            <select v-model="examForm.room" class="w-full rounded-lg border border-slate-200 px-3 py-2">
+            <select v-model="examForm.room" class="w-full rounded-lg border border-slate-200 pl-3 pr-8 py-2">
               <option value="">Select Room</option>
               <option v-for="r in setup.rooms || []" :key="r.name" :value="r.name">{{ r.room_name }}</option>
             </select>
@@ -592,7 +574,7 @@
           </div>
           <div class="space-y-2">
             <div v-for="(row, idx) in examForm.criteria" :key="idx" class="flex items-center gap-2 text-xs">
-              <select v-model="row.assessment_criteria" class="flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5">
+              <select v-model="row.assessment_criteria" class="flex-1 rounded-lg border border-slate-200 pl-3 pr-8.5 py-1.5">
                 <option v-for="c in setup.assessment_criteria || []" :key="c.name" :value="c.name">{{ c.assessment_criteria }}</option>
               </select>
               <input v-model.number="row.maximum_score" type="number" min="1" class="w-24 rounded-lg border border-slate-200 px-2.5 py-1.5" placeholder="Max" />
@@ -611,7 +593,7 @@
             type="button"
             :disabled="savingExam"
             @click="submitExamPlan"
-            class="rounded-lg bg-[#0f172a] hover:bg-slate-800 px-4 py-2 text-xs font-semibold text-white"
+            class="rounded-lg bg-brand hover:bg-brand-hover px-4 py-2 text-xs font-semibold text-white"
           >
             {{ savingExam ? 'Scheduling...' : 'Schedule & Submit Exam' }}
           </button>
@@ -620,7 +602,7 @@
     </div>
 
     <!-- Grading Scale Modal -->
-    <div v-if="showScaleModal" class="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+    <div v-if="showScaleModal" class="fixed inset-0 z-50 bg-slate-900/50 modal-scrim flex items-center justify-center p-4">
       <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200">
         <h3 class="text-base font-bold text-slate-900">{{ scaleForm.name ? 'Edit Grading Scale' : 'New Grading Scale' }}</h3>
         <div class="mt-4 space-y-3 text-xs">
@@ -646,7 +628,7 @@
           <button type="button" @click="showScaleModal = false" class="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700">
             Cancel
           </button>
-          <button type="button" @click="saveScale" class="rounded-lg bg-[#0f172a] px-4 py-2 text-xs font-semibold text-white">
+          <button type="button" @click="saveScale" class="rounded-lg bg-navy px-4 py-2 text-xs font-semibold text-white">
             Save &amp; Submit
           </button>
         </div>
@@ -656,8 +638,13 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import PersonAvatar from '@/components/PersonAvatar.vue'
+import StatCard from '@/components/StatCard.vue'
+import ColumnChart from '@/components/ColumnChart.vue'
+import { CheckCircle2, Percent, FileText, AlertTriangle } from 'lucide-vue-next'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { portalCall } from '@/lib/api'
+import { localDateStr } from '@/lib/dates'
 import OdooControlPanel from '@/components/odoo/OdooControlPanel.vue'
 
 const tabs = [
@@ -678,7 +665,7 @@ const toast = ref('')
 
 const schedFilter = reactive({ program: 'All', student_group: 'All', assessment_group: 'All' })
 const analyticsFilter = reactive({ program: 'All', student_group: 'All', assessment_group: 'All' })
-const promo = reactive({ source_year: '', source_term: '', program: '', student_group: 'All', target_term: '' })
+const promo = reactive({ source_year: '', source_term: '', program: '', student_group: 'All', target_term: '', target_group: '' })
 
 const showScheduleModal = ref(false)
 const savingExam = ref(false)
@@ -718,6 +705,24 @@ const promoSections = computed(() => {
   return all.filter((s) => s.program === promo.program)
 })
 
+// Year names already appear in some term ids, but term names alone repeat every year
+function termLabel(t) {
+  return t.academic_year ? `${t.term_name} (${t.academic_year})` : t.term_name
+}
+
+const promoTargetYear = computed(() => {
+  const term = (setup.value.academic_terms || []).find((t) => t.name === promo.target_term)
+  return term?.academic_year || promo.source_year
+})
+
+watch(
+  () => promo.program,
+  () => {
+    promo.student_group = 'All'
+    promo.target_group = ''
+  }
+)
+
 const modalCourses = computed(() => {
   const sec = (setup.value.sections || []).find((s) => s.name === examForm.student_group)
   if (sec) {
@@ -731,9 +736,18 @@ const criteriaSum = computed(() =>
   examForm.criteria.reduce((sum, r) => sum + (Number(r.maximum_score) || 0), 0)
 )
 
-const maxGradeCount = computed(() =>
-  Math.max(1, ...(analytics.value.grade_distribution || []).map((g) => g.count || 0))
-)
+const gradeBars = computed(() => {
+  const list = analytics.value.grade_distribution || []
+  const total = list.reduce((sum, g) => sum + g.count, 0)
+  return list.map((g) => ({
+    label: g.grade,
+    full: `Grade ${g.grade}`,
+    value: g.count,
+    text: String(g.count),
+    note: total ? `${Math.round((g.count / total) * 100)}% of results` : '',
+    tone: g.grade === 'F' ? 'bad' : '',
+  }))
+})
 
 async function loadSetup() {
   setup.value = await portalCall('get_exam_setup')
@@ -768,7 +782,7 @@ function openScheduleModal() {
   examForm.course = ''
   examForm.assessment_group = leafAssessmentGroups.value?.[0]?.name || ''
   examForm.grading_scale = setup.value.grading_scales?.[0]?.name || ''
-  examForm.schedule_date = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10)
+  examForm.schedule_date = localDateStr(7)
   examForm.from_time = '09:30'
   examForm.to_time = '12:30'
   examForm.examiner = ''
@@ -897,7 +911,7 @@ async function loadCandidates() {
       academic_term: promo.source_term,
       program: promo.program,
       student_group: promo.student_group,
-      target_academic_year: promo.source_year,
+      target_academic_year: promoTargetYear.value,
       target_academic_term: promo.target_term,
       target_program: promo.program,
     })
@@ -918,9 +932,10 @@ async function runPromotion() {
   try {
     const res = await portalCall('promote_students_batch', {
       students: selectedStudents.value,
-      target_academic_year: promo.source_year,
+      target_academic_year: promoTargetYear.value,
       target_academic_term: promo.target_term,
       target_program: promo.program,
+      target_student_group: promo.target_group || undefined,
     })
     toast.value = `Promoted ${res.created_count} student(s) (${res.skipped_count} skipped as already enrolled).`
     await loadCandidates()

@@ -1,40 +1,41 @@
 <template>
-  <div class="min-h-screen w-full odoo-auth-bg flex flex-col justify-between p-4 sm:p-6">
-    <!-- Top subtle bar -->
-    <div class="max-w-5xl w-full mx-auto flex items-center justify-between text-xs text-gray-500">
-      <div class="flex items-center gap-2 font-medium text-gray-700">
-        <span class="h-2 w-2 rounded-full bg-[#714B67]" />
-        <span>{{ schoolName }} · Academic Portal</span>
+  <div class="min-h-screen w-full bg-white lg:grid lg:grid-cols-[1.15fr_1fr]">
+    <!-- Brand panel -->
+    <aside class="relative overflow-hidden hero text-white flex flex-col justify-between px-6 py-5 sm:px-10 lg:px-14 lg:py-10 h-60 lg:h-auto lg:min-h-screen">
+      <div class="absolute -right-24 -top-8 h-[330px] w-[330px] lg:right-auto lg:left-1/2 lg:top-[41%] lg:-translate-x-1/2 lg:-translate-y-1/2 lg:h-[min(92vh,46vw,860px)] lg:w-[min(92vh,46vw,860px)]">
+        <CampusSphere :labels="['Students', 'Teachers', 'Admin']" :active="portalIndex" />
       </div>
-      <span>2026–27 · Fall 2026</span>
-    </div>
 
-    <!-- Centered Odoo Auth Card -->
-    <div class="w-full max-w-[440px] mx-auto my-8 bg-white rounded-xl border border-[#DEE2E6] shadow-xl shadow-gray-200/60 overflow-hidden">
-      <!-- Top Plum Accent Bar -->
-      <div class="h-1.5 w-full bg-gradient-to-r from-[#714B67] via-[#8B5D7F] to-[#017E84]" />
+      <div class="relative flex items-center gap-3">
+        <div class="h-10 w-10 rounded-xl bg-gold text-navy flex items-center justify-center shrink-0">
+          <GraduationCap class="h-5 w-5" />
+        </div>
+        <span class="font-display text-xl font-bold">{{ schoolName }}</span>
+      </div>
 
-      <div class="p-7 sm:p-8">
-        <!-- Brand Emblem -->
-        <div class="flex items-center gap-3 mb-6">
-          <div class="h-11 w-11 rounded-xl bg-[#714B67] text-white flex items-center justify-center shadow-sm shrink-0">
-            <GraduationCap class="h-6 w-6" />
-          </div>
-          <div>
-            <h1 class="text-lg font-bold tracking-tight text-gray-900">{{ schoolName }}</h1>
-            <p class="text-xs text-gray-500">{{ portalMeta.subtitle }}</p>
-          </div>
+      <div class="relative max-w-md">
+        <h1 class="font-display text-2xl lg:text-[44px] lg:leading-[1.05] font-bold">{{ portalMeta.headline }}</h1>
+        <p class="hidden lg:block mt-4 text-base text-indigo-200">{{ portalMeta.description }}</p>
+      </div>
+    </aside>
+
+    <!-- Sign-in panel -->
+    <main class="flex flex-col items-center justify-center px-5 py-8 sm:px-10 lg:py-10">
+      <div class="w-full max-w-[400px]">
+        <div class="mb-6">
+          <h2 class="text-2xl font-bold text-gray-900">Sign in</h2>
+          <p class="mt-1.5 text-sm text-gray-500">{{ portalMeta.subtitle }}<template v-if="termLabel"> · {{ termLabel }}</template></p>
         </div>
 
         <!-- 3-Role Segmented Tab Bar -->
-        <div class="grid grid-cols-3 gap-1 p-1 bg-[#F5F6F8] border border-[#E5E7EB] rounded-lg mb-5">
+        <div class="grid grid-cols-3 gap-1 p-1 bg-canvas rounded-xl mb-6">
           <button
             type="button"
             @click="selectPortal('student')"
-            class="flex items-center justify-center gap-1.5 py-2 px-2 rounded-md text-xs font-semibold transition-all"
+            class="flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-lg text-sm font-semibold transition-all"
             :class="
               activePortal === 'student'
-                ? 'bg-white text-[#714B67] shadow-xs border border-[#DEE2E6]'
+                ? 'bg-white text-brand shadow-md'
                 : 'text-gray-600 hover:text-gray-900'
             "
           >
@@ -44,10 +45,10 @@
           <button
             type="button"
             @click="selectPortal('teacher')"
-            class="flex items-center justify-center gap-1.5 py-2 px-2 rounded-md text-xs font-semibold transition-all"
+            class="flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-lg text-sm font-semibold transition-all"
             :class="
               activePortal === 'teacher'
-                ? 'bg-white text-[#714B67] shadow-xs border border-[#DEE2E6]'
+                ? 'bg-white text-brand shadow-md'
                 : 'text-gray-600 hover:text-gray-900'
             "
           >
@@ -57,10 +58,10 @@
           <button
             type="button"
             @click="selectPortal('admin')"
-            class="flex items-center justify-center gap-1.5 py-2 px-2 rounded-md text-xs font-semibold transition-all"
+            class="flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-lg text-sm font-semibold transition-all"
             :class="
               activePortal === 'admin'
-                ? 'bg-white text-[#017E84] shadow-xs border border-[#DEE2E6]'
+                ? 'bg-white text-brand shadow-md'
                 : 'text-gray-600 hover:text-gray-900'
             "
           >
@@ -69,18 +70,14 @@
           </button>
         </div>
 
-        <p class="text-xs text-gray-500 mb-4 leading-relaxed">
-          {{ portalMeta.description }}
-        </p>
-
         <!-- Login Form -->
         <form class="space-y-4" @submit.prevent="submit">
           <div>
-            <label class="block text-xs font-semibold text-gray-700 mb-1">
+            <label class="block text-sm font-semibold text-gray-700 mb-1.5">
               {{ portalMeta.emailLabel }}
             </label>
             <div class="relative">
-              <Mail class="h-4 w-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Mail class="h-4 w-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 v-model="email"
                 required
@@ -88,26 +85,26 @@
                 type="email"
                 :placeholder="portalMeta.placeholder"
                 autocomplete="username"
-                class="odoo-input !pl-9 !py-2"
+                class="odoo-input !pl-10 !py-2.5 !text-sm"
               />
             </div>
           </div>
 
           <div>
             <div class="flex items-center justify-between mb-1">
-              <label class="block text-xs font-semibold text-gray-700">
+              <label class="block text-sm font-semibold text-gray-700">
                 Password
               </label>
               <button
                 type="button"
                 @click="openForgotModal"
-                class="text-[11px] font-semibold text-[#017E84] hover:text-[#01666B] hover:underline"
+                class="text-2xs font-semibold text-tide hover:text-tide-hover hover:underline"
               >
                 Forgot password?
               </button>
             </div>
             <div class="relative">
-              <Lock class="h-4 w-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Lock class="h-4 w-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 v-model="password"
                 required
@@ -115,7 +112,7 @@
                 :type="showPassword ? 'text' : 'password'"
                 placeholder="••••••••"
                 autocomplete="current-password"
-                class="odoo-input !pl-9 !pr-10 !py-2"
+                class="odoo-input !pl-10 !pr-10 !py-2.5 !text-sm"
               />
               <button
                 type="button"
@@ -139,49 +136,50 @@
           <button
             type="submit"
             :disabled="auth.loading"
-            class="w-full odoo-btn-primary !py-2.5 !text-sm justify-center"
+            class="w-full odoo-btn-primary !py-3 !text-sm justify-center"
           >
             <span>{{ auth.loading ? 'Signing in...' : portalMeta.buttonText }}</span>
             <ArrowRight v-if="!auth.loading" class="h-4 w-4" />
           </button>
         </form>
 
-        <!-- One-click Demo Credentials Chip -->
-        <div class="mt-5 pt-4 border-t border-[#E5E7EB] flex items-center justify-between gap-2">
-          <div class="text-[11px] text-gray-500 truncate">
-            Demo: <span class="font-medium text-gray-700">{{ portalMeta.demoName }}</span>
-          </div>
-          <button
-            type="button"
-            @click="fillDemo"
-            class="shrink-0 inline-flex items-center gap-1 rounded-full bg-[#F6EFF4] hover:bg-[#EDE0EA] border border-[#E4D3DF] px-2.5 py-1 text-[11px] font-semibold text-[#714B67] transition"
-          >
-            <Sparkles class="h-3 w-3" />
-            Fill Demo Credentials
-          </button>
-        </div>
-      </div>
-
-      <!-- Footer CTA -->
-      <div class="bg-[#F8F9FA] border-t border-[#E5E7EB] px-7 py-3.5 flex items-center justify-between text-xs">
-        <span class="text-gray-500">Prospective student?</span>
-        <router-link
-          to="/apply"
-          class="font-semibold text-[#017E84] hover:text-[#01666B] inline-flex items-center gap-1 transition"
+        <!-- One-click demo credentials -->
+        <button
+          type="button"
+          @click="fillDemo"
+          class="mt-5 w-full flex items-center justify-between gap-3 rounded-xl bg-gold-soft hover:bg-gold/30 px-4 py-3 text-left transition"
         >
-          Apply for Admission
-          <ArrowRight class="h-3.5 w-3.5" />
-        </router-link>
-      </div>
-    </div>
+          <span class="min-w-0">
+            <span class="block text-sm font-semibold text-navy">Fill demo credentials</span>
+            <span class="block text-xs text-gray-600 truncate">{{ portalMeta.demoName }}</span>
+          </span>
+          <Sparkles class="h-4 w-4 text-navy shrink-0" />
+        </button>
 
-    <div class="text-center text-[11px] text-gray-400">
-      Powered by Education Portal · Unified Campus Workspace
+        <p class="mt-8 text-sm text-gray-500 flex flex-wrap items-center gap-x-1.5">
+          Prospective student?
+          <router-link to="/apply" class="font-semibold text-brand hover:text-brand-hover inline-flex items-center gap-1">
+            Apply for admission
+            <ArrowRight class="h-3.5 w-3.5" />
+          </router-link>
+        </p>
+      </div>
+    </main>
+
+    <!-- Shown between signing in and the first screen -->
+    <div v-if="welcomeName" class="launch hero fixed inset-0 z-[120] flex items-center justify-center overflow-hidden text-white" role="status">
+      <div class="launch-globe absolute left-1/2 top-1/2 h-[230vmin] w-[230vmin]">
+        <CampusSphere :density="1500" :glow="1.5" />
+      </div>
+      <div class="launch-text relative text-center px-6">
+        <p class="text-base text-indigo-200">Welcome back</p>
+        <p class="mt-2 font-display text-3xl sm:text-[56px] sm:leading-none font-bold">{{ welcomeName }}</p>
+      </div>
     </div>
 
     <!-- Forgot Password Modal -->
-    <div v-if="forgotOpen" class="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-      <div class="bg-white rounded-xl max-w-sm w-full p-6 shadow-xl border border-[#DEE2E6]">
+    <div v-if="forgotOpen" class="fixed inset-0 z-50 bg-slate-900/50 modal-scrim flex items-center justify-center p-4">
+      <div class="bg-white rounded-xl max-w-sm w-full p-6 shadow-xl border border-line">
         <h3 class="text-base font-bold text-gray-900">Reset Password</h3>
         <p class="text-xs text-gray-500 mt-1">
           Enter your registered portal email address. If your account is active, we'll send a password reset link.
@@ -228,6 +226,7 @@ import {
 } from 'lucide-vue-next'
 import { useAuthStore } from '@/stores/auth'
 import { portalCall } from '@/lib/api'
+import CampusSphere from '@/components/CampusSphere.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -237,6 +236,7 @@ const email = ref('')
 const password = ref('')
 const showPassword = ref(false)
 const schoolName = ref('Demo University')
+const termLabel = ref('')
 
 const forgotOpen = ref(false)
 const forgotEmail = ref('')
@@ -284,6 +284,7 @@ onMounted(async () => {
   try {
     const info = await portalCall('get_school_info')
     if (info?.name) schoolName.value = info.name
+    termLabel.value = [info?.academic_year, info?.academic_term_label].filter(Boolean).join(' · ')
   } catch {
     // keep default
   }
@@ -295,10 +296,13 @@ function selectPortal(portalType) {
   router.replace(`/login/${portalType}`)
 }
 
+const portalIndex = computed(() => ['student', 'teacher', 'admin'].indexOf(activePortal.value))
+
 const portalMeta = computed(() => {
   if (activePortal.value === 'teacher') {
     return {
-      subtitle: 'Faculty & Teaching Workspace',
+      headline: 'Your classes, marked and graded in minutes.',
+      subtitle: 'Faculty workspace',
       description: 'Access your teaching timetable, mark class attendance, review leave requests, and publish grades.',
       emailLabel: 'Teacher Email',
       placeholder: 'teacher1@demo.edu',
@@ -309,7 +313,8 @@ const portalMeta = computed(() => {
   }
   if (activePortal.value === 'admin') {
     return {
-      subtitle: 'Campus Administration & ERP',
+      headline: 'The whole campus, on one screen.',
+      subtitle: 'Campus administration',
       description: 'Manage admissions, academic master data, timetables, exams, and fee invoicing.',
       emailLabel: 'Admin Email',
       placeholder: 'admin@demo.edu',
@@ -319,7 +324,8 @@ const portalMeta = computed(() => {
     }
   }
   return {
-    subtitle: 'Student Self-Service Portal',
+    headline: 'Your semester, all in one place.',
+    subtitle: 'Student portal',
     description: 'View your timetable, track attendance, check transcripts, and pay semester fees.',
     emailLabel: 'Student Email',
     placeholder: 'student1@demo.edu',
@@ -334,9 +340,15 @@ function fillDemo() {
   password.value = 'Demo@1234'
 }
 
+const welcomeName = ref('')
+
 async function submit() {
   try {
     const profile = await auth.login(email.value.trim(), password.value, activePortal.value)
+    if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      welcomeName.value = profile.full_name || schoolName.value
+      await new Promise((resolve) => setTimeout(resolve, 1300))
+    }
     router.replace(auth.homePathForRole(profile.role))
   } catch {
     // error displayed via auth.loginError

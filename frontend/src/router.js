@@ -60,6 +60,12 @@ const routes = [
         meta: { title: 'Timetable', role: 'student' },
       },
       {
+        path: 'courses',
+        name: 'StudentCourses',
+        component: () => import('@/pages/student/StudentCourses.vue'),
+        meta: { title: 'My Courses', role: 'student' },
+      },
+      {
         path: 'attendance',
         name: 'StudentAttendance',
         component: () => import('@/pages/student/StudentAttendance.vue'),
@@ -218,7 +224,7 @@ router.beforeEach(async (to) => {
   }
 
   if (to.meta?.public) {
-    if (to.path.startsWith('/login') || to.path.startsWith('/verify/')) {
+    if (to.path.startsWith('/login') || to.path.startsWith('/verify/') || to.path === '/apply') {
       return true
     }
     if (auth.isAuthenticated) {

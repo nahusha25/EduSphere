@@ -1,5 +1,5 @@
 <template>
-  <div class="max-w-7xl mx-auto flex flex-col gap-5">
+  <div class="flex flex-col gap-5">
     <OdooControlPanel
       :title="isAdmin ? 'Audit Logs' : 'My Activity Logs'"
       :breadcrumb="isAdmin ? 'Governance' : 'Teacher Portal'"
@@ -11,7 +11,7 @@
       :searchable="true"
       v-model:search="filters.search"
       search-placeholder="Search action, person, record ID, or details..."
-      :record-count="`${logs.length} log(s)`"
+      :record-count="`${$plural(logs.length, 'log')}`"
       @update:search="debouncedLoad"
     >
       <template #filters>
@@ -53,18 +53,9 @@
 
     <!-- Summary KPI Strip -->
     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-      <div class="odoo-card border-t-2 border-t-[#714B67] p-4">
-        <p class="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Shown Entries</p>
-        <p class="mt-1.5 text-2xl font-bold text-gray-900 tabular-nums">{{ summary.total ?? 0 }}</p>
-      </div>
-      <div v-if="isAdmin" class="odoo-card border-t-2 border-t-[#017E84] p-4">
-        <p class="text-[11px] font-semibold text-[#017E84] uppercase tracking-wider">Teacher Changes</p>
-        <p class="mt-1.5 text-2xl font-bold text-[#017E84] tabular-nums">{{ summary.teacher_actions ?? 0 }}</p>
-      </div>
-      <div v-if="isAdmin" class="odoo-card border-t-2 border-t-indigo-500 p-4">
-        <p class="text-[11px] font-semibold text-indigo-700 uppercase tracking-wider">Admin Changes</p>
-        <p class="mt-1.5 text-2xl font-bold text-indigo-700 tabular-nums">{{ summary.admin_actions ?? 0 }}</p>
-      </div>
+      <StatCard :icon="History" label="Changes shown" :value="summary.total ?? 0" tone="brand" />
+      <StatCard :icon="GraduationCap" label="By teachers" :value="summary.teacher_actions ?? 0" tone="tide" v-if="isAdmin" />
+      <StatCard :icon="ShieldCheck" label="By admins" :value="summary.admin_actions ?? 0" tone="warn" v-if="isAdmin" />
     </div>
 
     <!-- Audit Logs Table -->
@@ -105,12 +96,12 @@
                     </span>
                     <div class="min-w-0">
                       <div class="text-xs font-semibold text-gray-900 truncate">{{ log.actor_name }}</div>
-                      <div class="text-[11px] text-gray-400 truncate">{{ log.actor_email }}</div>
+                      <div class="text-2xs text-gray-400 truncate">{{ log.actor_email }}</div>
                     </div>
                   </div>
                 </td>
                 <td>
-                  <span class="rounded-md bg-gray-100 px-2 py-0.5 text-[11px] font-semibold text-gray-700">
+                  <span class="rounded-md bg-gray-100 px-2 py-0.5 text-2xs font-semibold text-gray-700">
                     {{ log.module }}
                   </span>
                 </td>
@@ -118,27 +109,27 @@
                   <div class="font-medium text-gray-900">{{ log.summary }}</div>
                 </td>
                 <td class="text-xs text-gray-600 whitespace-nowrap">
-                  <span v-if="log.ref_name" class="font-mono text-[11px] text-[#714B67] font-semibold">
+                  <span v-if="log.ref_name" class="font-mono text-2xs text-brand font-semibold">
                     {{ log.ref_name }}
                   </span>
                   <span v-else class="text-gray-400">—</span>
-                  <div v-if="log.ref_doctype" class="text-[10px] text-gray-400">{{ log.ref_doctype }}</div>
+                  <div v-if="log.ref_doctype" class="text-3xs text-gray-400">{{ log.ref_doctype }}</div>
                 </td>
                 <td class="text-right whitespace-nowrap">
                   <button
                     v-if="hasDetails(log)"
                     type="button"
                     @click="toggleExpand(log.name)"
-                    class="rounded-md border border-gray-200 px-2 py-1 text-[11px] font-semibold text-gray-700 hover:bg-gray-50"
+                    class="rounded-md border border-gray-200 px-2 py-1 text-2xs font-semibold text-gray-700 hover:bg-gray-50"
                   >
                     {{ expanded[log.name] ? 'Hide' : 'View' }}
                   </button>
-                  <span v-else class="text-[11px] text-gray-400">—</span>
+                  <span v-else class="text-2xs text-gray-400">—</span>
                 </td>
               </tr>
-              <tr v-if="expanded[log.name]" class="bg-[#F8F9FA]">
+              <tr v-if="expanded[log.name]" class="bg-panel">
                 <td colspan="6" class="px-5 py-3">
-                  <pre class="text-[11px] text-gray-700 font-mono whitespace-pre-wrap break-all leading-relaxed">{{ formatJson(log.details) }}</pre>
+                  <pre class="text-2xs text-gray-700 font-mono whitespace-pre-wrap break-all leading-relaxed">{{ formatJson(log.details) }}</pre>
                 </td>
               </tr>
             </template>
@@ -150,8 +141,9 @@
 </template>
 
 <script setup>
+import StatCard from '@/components/StatCard.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
-import { RefreshCw } from 'lucide-vue-next'
+import { RefreshCw, History, GraduationCap, ShieldCheck } from 'lucide-vue-next'
 import { portalCall } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth'
 import OdooControlPanel from '@/components/odoo/OdooControlPanel.vue'

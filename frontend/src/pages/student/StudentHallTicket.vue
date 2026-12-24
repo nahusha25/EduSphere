@@ -3,7 +3,7 @@
     <!-- Top Header (hidden on print) -->
     <div class="print:hidden odoo-card px-5 py-4 flex flex-wrap items-center justify-between gap-3">
       <div>
-        <div class="text-xs font-medium text-[#714B67]">Examinations · Student Portal</div>
+        <div class="text-xs font-medium text-brand">Examinations · Student Portal</div>
         <h2 class="text-xl font-bold text-gray-900 mt-0.5">Exam Hall Ticket</h2>
       </div>
       <div class="flex items-center gap-2">
@@ -11,7 +11,7 @@
           v-if="payload?.can_download"
           type="button"
           @click="triggerPrint"
-          class="odoo-btn-primary !bg-[#017E84] hover:!bg-[#01666B] !border-[#017E84]"
+          class="odoo-btn-primary !bg-tide hover:!bg-tide-hover !border-tide"
         >
           <Printer class="h-4 w-4" />
           Download / Print PDF
@@ -79,10 +79,10 @@
     <!-- STATE 3: Ready to Download / Printable Hall Ticket -->
     <div
       v-else-if="payload && payload.can_download && ticket"
-      class="bg-white border-2 border-[#1f2937] rounded-xl shadow-md overflow-hidden print:shadow-none print:rounded-none"
+      class="bg-white border-2 border-navy rounded-xl shadow-md overflow-hidden print:shadow-none print:rounded-none"
     >
       <!-- University Header -->
-      <div class="bg-[#714B67] text-white px-6 py-5 flex flex-wrap items-center justify-between gap-4 print:bg-[#714B67]">
+      <div class="bg-navy text-white px-6 py-5 flex flex-wrap items-center justify-between gap-4 print:bg-brand">
         <div class="flex items-center gap-3">
           <div class="h-11 w-11 rounded-xl bg-white/15 border border-white/25 flex items-center justify-center">
             <GraduationCap class="h-6 w-6 text-white" />
@@ -93,14 +93,14 @@
           </div>
         </div>
         <div class="text-right">
-          <div class="text-[10px] uppercase tracking-widest text-white/75">Hall Ticket / Admit Card</div>
+          <div class="text-3xs uppercase tracking-widest text-white/75">Hall Ticket / Admit Card</div>
           <div class="text-base font-mono font-bold">{{ ticket.hall_ticket_no }}</div>
         </div>
       </div>
 
       <!-- Session & Timing Strip -->
-      <div class="bg-[#E6F4F5] border-b border-[#BCE3E5] px-6 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
-        <div class="flex items-center gap-2 font-bold text-[#017E84]">
+      <div class="bg-tide-soft border-b border-tide-line px-6 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div class="flex items-center gap-2 font-bold text-tide">
           <Clock class="h-4 w-4" />
           <span>{{ ticket.session_label }} Session · {{ ticket.time_display }}</span>
         </div>
@@ -113,29 +113,29 @@
       <div class="p-6 flex flex-wrap items-start justify-between gap-6 border-b border-gray-200">
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-x-8 gap-y-4 text-xs flex-1 min-w-[260px]">
           <div>
-            <div class="text-[10px] font-semibold uppercase text-gray-400">Student Name</div>
+            <div class="text-3xs font-semibold uppercase text-gray-400">Student Name</div>
             <div class="text-sm font-bold text-gray-900 mt-0.5">{{ ticket.student_name }}</div>
           </div>
           <div>
-            <div class="text-[10px] font-semibold uppercase text-gray-400">Student ID</div>
-            <div class="font-mono font-bold text-[#714B67] mt-0.5">{{ ticket.student_id }}</div>
+            <div class="text-3xs font-semibold uppercase text-gray-400">Student ID</div>
+            <div class="font-mono font-bold text-brand mt-0.5">{{ ticket.student_id }}</div>
           </div>
           <div>
-            <div class="text-[10px] font-semibold uppercase text-gray-400">Roll Number</div>
+            <div class="text-3xs font-semibold uppercase text-gray-400">Roll Number</div>
             <div class="font-bold text-gray-900 mt-0.5">{{ ticket.roll_number }}</div>
           </div>
           <div>
-            <div class="text-[10px] font-semibold uppercase text-gray-400">Program / Class</div>
+            <div class="text-3xs font-semibold uppercase text-gray-400">Program / Class</div>
             <div class="font-bold text-gray-900 mt-0.5">{{ ticket.program }}</div>
           </div>
           <div>
-            <div class="text-[10px] font-semibold uppercase text-gray-400">Section</div>
+            <div class="text-3xs font-semibold uppercase text-gray-400">Section</div>
             <div class="font-bold text-gray-900 mt-0.5">{{ ticket.section || '—' }}</div>
           </div>
           <div>
-            <div class="text-[10px] font-semibold uppercase text-gray-400">Fee Clearance</div>
+            <div class="text-3xs font-semibold uppercase text-gray-400">Fee Clearance</div>
             <div class="mt-0.5">
-              <span class="odoo-pill odoo-pill-success">{{ ticket.fee_status }}</span>
+              <span class="odoo-pill" :class="ticket.fee_status === 'Paid' ? 'odoo-pill-success' : 'odoo-pill-warning'">{{ ticket.fee_status }}</span>
             </div>
           </div>
         </div>
@@ -147,11 +147,11 @@
             :src="resolveFileUrl(ticket.image)"
             :alt="ticket.student_name"
             @error="imgError = true"
-            class="h-24 w-24 rounded-xl object-cover border-2 border-[#714B67]/30 bg-gray-100"
+            class="h-24 w-24 rounded-xl object-cover border-2 border-brand/30 bg-gray-100"
           />
           <div
             v-else
-            class="h-24 w-24 rounded-xl bg-[#714B67] text-white flex items-center justify-center text-2xl font-bold border-2 border-[#714B67]/30"
+            class="h-24 w-24 rounded-xl bg-brand text-white flex items-center justify-center text-2xl font-bold border-2 border-brand/30"
           >
             {{ initials }}
           </div>
@@ -179,7 +179,7 @@
               <td class="border border-gray-200 px-3 py-2 text-gray-500">{{ idx + 1 }}</td>
               <td class="border border-gray-200 px-3 py-2 font-semibold text-gray-900">{{ row.course }}</td>
               <td class="border border-gray-200 px-3 py-2 tabular-nums text-gray-700">{{ row.date || 'TBA' }}</td>
-              <td class="border border-gray-200 px-3 py-2 tabular-nums font-medium text-[#017E84]">{{ row.time_slot || ticket.time_display }}</td>
+              <td class="border border-gray-200 px-3 py-2 tabular-nums font-medium text-tide">{{ row.time_slot || ticket.time_display }}</td>
               <td class="border border-gray-200 px-3 py-2 text-gray-700">{{ row.room || 'TBA' }}</td>
             </tr>
           </tbody>
@@ -196,7 +196,7 @@
 
       <!-- Signature Lines + Verification QR -->
       <div class="px-6 pt-8 pb-6 flex flex-wrap items-end justify-between gap-6">
-        <div class="grid grid-cols-3 gap-6 text-center text-[11px] font-semibold text-gray-600 flex-1 min-w-[260px] pt-8">
+        <div class="grid grid-cols-3 gap-6 text-center text-2xs font-semibold text-gray-600 flex-1 min-w-[260px] pt-8">
           <div class="border-t border-gray-400 pt-2">Candidate Signature</div>
           <div class="border-t border-gray-400 pt-2">Invigilator Signature</div>
           <div class="border-t border-gray-400 pt-2">Controller of Examinations</div>
@@ -208,7 +208,7 @@
             aria-label="Hall ticket verification QR code"
             v-html="qrSvg"
           ></div>
-          <span class="text-[9px] font-mono font-bold tracking-wider text-gray-700">{{ ticket.verify_code }}</span>
+          <span class="text-3xs font-mono font-bold tracking-wider text-gray-700">{{ ticket.verify_code }}</span>
           <span class="text-[8px] uppercase tracking-widest text-gray-500">Scan to verify</span>
         </div>
       </div>

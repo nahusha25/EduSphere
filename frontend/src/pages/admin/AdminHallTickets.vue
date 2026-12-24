@@ -1,5 +1,5 @@
 <template>
-  <div class="max-w-7xl mx-auto flex flex-col gap-5">
+  <div class="flex flex-col gap-5">
     <OdooControlPanel
       title="Hall Ticket Generation"
       breadcrumb="Examinations"
@@ -7,7 +7,7 @@
       :searchable="true"
       v-model:search="studentSearch"
       search-placeholder="Search student name, ID, or section..."
-      :record-count="activeProgram ? `${filteredStudents.length} student(s)` : null"
+      :record-count="activeProgram ? `${$plural(filteredStudents.length, 'student')}` : null"
     >
       <template #bottom>
         <div class="flex flex-wrap items-center gap-2">
@@ -19,13 +19,13 @@
             class="inline-flex items-center gap-2 rounded-md px-3.5 py-1.5 text-xs font-semibold border transition"
             :class="
               selectedProgram === p.program
-                ? 'bg-[#714B67] text-white border-[#714B67]'
-                : 'bg-[#F8F9FA] text-gray-700 border-[#DEE2E6] hover:bg-gray-100'
+                ? 'bg-brand text-white border-brand'
+                : 'bg-panel text-gray-700 border-line hover:bg-gray-100'
             "
           >
             <span>{{ p.program_name || p.program }}</span>
             <span
-              class="rounded px-1.5 py-0.5 text-[10px] font-bold"
+              class="rounded px-1.5 py-0.5 text-3xs font-bold"
               :class="
                 selectedProgram === p.program
                   ? 'bg-white/20 text-white'
@@ -56,7 +56,7 @@
 
     <template v-if="activeProgram">
       <!-- Release & Override Control Banner -->
-      <div class="odoo-card p-5 flex flex-wrap items-center justify-between gap-4 border-l-4" :class="activeProgram.config.released ? 'border-l-emerald-500' : 'border-l-amber-400'">
+      <div class="odoo-card p-5 flex flex-wrap items-center justify-between gap-4 ">
         <div>
           <div class="flex flex-wrap items-center gap-2">
             <h3 class="text-base font-bold text-gray-900">
@@ -72,7 +72,7 @@
           <p class="mt-1 text-xs text-gray-500">
             <template v-if="activeProgram.config.released">
               Released on {{ activeProgram.config.released_at }} by {{ activeProgram.config.released_by || 'Admin' }}.
-              {{ activeProgram.stats.eligible_count }} / {{ activeProgram.stats.total_students }} student(s) can download now.
+              {{ activeProgram.stats.eligible_count }} / {{ $plural(activeProgram.stats.total_students, 'student') }} can download now.
             </template>
             <template v-else>
               Students cannot see or download hall tickets until you click Release.
@@ -87,7 +87,7 @@
               type="checkbox"
               :checked="activeProgram.config.allow_unpaid"
               @change="toggleClassAllowUnpaid($event.target.checked)"
-              class="rounded border-gray-300 text-[#714B67] focus:ring-[#714B67]"
+              class="rounded border-gray-300 text-brand focus:ring-brand"
             />
             <span>Allow Unpaid Students (All)</span>
           </label>
@@ -98,7 +98,7 @@
               type="checkbox"
               :checked="activeProgram.config.enforce_attendance"
               @change="toggleAttendanceGate($event.target.checked)"
-              class="rounded border-gray-300 text-[#017E84] focus:ring-[#017E84]"
+              class="rounded border-gray-300 text-tide focus:ring-tide"
             />
             <span>Require ≥{{ Math.round(activeProgram.config.min_attendance_pct || 75) }}% Attendance</span>
           </label>
@@ -126,31 +126,18 @@
       </div>
 
       <!-- KPI Strip -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div class="odoo-card border-t-2 border-t-[#714B67] p-4">
-          <p class="text-[11px] font-semibold text-gray-500 uppercase">Total Students</p>
-          <p class="mt-1 text-2xl font-bold text-gray-900 tabular-nums">{{ activeProgram.stats.total_students }}</p>
-        </div>
-        <div class="odoo-card border-t-2 border-t-emerald-500 p-4">
-          <p class="text-[11px] font-semibold text-emerald-700 uppercase">Fees Paid</p>
-          <p class="mt-1 text-2xl font-bold text-emerald-600 tabular-nums">{{ activeProgram.stats.paid_count }}</p>
-        </div>
-        <div class="odoo-card border-t-2 border-t-rose-500 p-4">
-          <p class="text-[11px] font-semibold text-rose-700 uppercase">Fees Unpaid</p>
-          <p class="mt-1 text-2xl font-bold text-rose-600 tabular-nums">{{ activeProgram.stats.unpaid_count }}</p>
-        </div>
-        <div class="odoo-card border-t-2 border-t-[#017E84] p-4">
-          <p class="text-[11px] font-semibold text-[#017E84] uppercase">Eligible to Download</p>
-          <p class="mt-1 text-2xl font-bold text-[#017E84] tabular-nums">{{ activeProgram.stats.eligible_count }}</p>
-          <p class="text-[11px] text-gray-500">{{ activeProgram.stats.override_count }} manual override(s)</p>
-        </div>
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <StatCard :icon="Users" label="Students" :value="activeProgram.stats.total_students" tone="brand" :hint="activeProgram.program" />
+        <StatCard :icon="CheckCircle2" label="Fees paid" :value="activeProgram.stats.paid_count" tone="good" :meter="activeProgram.stats.total_students ? (activeProgram.stats.paid_count / activeProgram.stats.total_students) * 100 : 0" :hint="'Cleared for the exam'" />
+        <StatCard :icon="AlertTriangle" label="Fees unpaid" :value="activeProgram.stats.unpaid_count" tone="bad" :meter="activeProgram.stats.total_students ? (activeProgram.stats.unpaid_count / activeProgram.stats.total_students) * 100 : 0" :hint="'Blocked unless allowed'" />
+        <StatCard :icon="Ticket" label="Can download" :value="activeProgram.stats.eligible_count" tone="tide" :meter="activeProgram.stats.total_students ? (activeProgram.stats.eligible_count / activeProgram.stats.total_students) * 100 : 0" :hint="$plural(activeProgram.stats.override_count, 'manual override')" />
       </div>
 
       <!-- Configuration + Exam Schedule Card -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <div class="lg:col-span-5 odoo-card p-5 flex flex-col gap-3.5">
+      <div class="grid grid-cols-1 2xl:grid-cols-12 gap-5">
+        <div class="2xl:col-span-5 odoo-card p-5 flex flex-col gap-3.5">
           <h4 class="text-sm font-bold text-gray-900 flex items-center gap-2">
-            <Clock class="h-4 w-4 text-[#714B67]" />
+            <Clock class="h-4 w-4 text-brand" />
             Session &amp; Timing Settings
           </h4>
           <div class="space-y-3 text-xs">
@@ -192,25 +179,25 @@
           </div>
         </div>
 
-        <div class="lg:col-span-7 odoo-card overflow-hidden flex flex-col">
-          <div class="px-5 py-3.5 bg-[#F8F9FA] border-b border-[#DEE2E6] flex items-center justify-between">
+        <div class="2xl:col-span-7 odoo-card overflow-hidden flex flex-col">
+          <div class="px-5 py-3.5 bg-panel border-b border-line flex items-center justify-between">
             <h4 class="text-sm font-bold text-gray-900">Exam Timetable ({{ activeProgram.program }})</h4>
             <button
               type="button"
               @click="addScheduleRow"
-              class="rounded-md border border-[#DEE2E6] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#714B67] hover:bg-[#F6EFF4]"
+              class="rounded-md border border-line bg-white px-2.5 py-1 text-2xs font-semibold text-brand hover:bg-brand-soft"
             >
               + Add Subject
             </button>
           </div>
           <div class="overflow-x-auto flex-1">
-            <table class="odoo-table">
+            <table class="odoo-table odoo-table-tight">
               <thead>
                 <tr>
-                  <th>Subject / Course</th>
-                  <th class="w-36">Date</th>
-                  <th class="w-40">Time Slot</th>
-                  <th class="w-32">Room</th>
+                  <th class="min-w-[190px]">Subject / Course</th>
+                  <th class="min-w-[150px]">Date</th>
+                  <th class="min-w-[180px]">Time Slot</th>
+                  <th class="min-w-[140px]">Room</th>
                   <th class="w-10"></th>
                 </tr>
               </thead>
@@ -243,10 +230,10 @@
 
       <!-- Student Eligibility & Unpaid Override Table -->
       <div class="odoo-card overflow-hidden">
-        <div class="px-5 py-3.5 bg-[#F8F9FA] border-b border-[#DEE2E6] flex flex-wrap items-center justify-between gap-2">
+        <div class="px-5 py-3.5 bg-panel border-b border-line flex flex-wrap items-center justify-between gap-2">
           <div>
             <h4 class="text-sm font-bold text-gray-900">Student Eligibility &amp; Fee Override ({{ activeProgram.program }})</h4>
-            <p class="text-[11px] text-gray-500">Students who paid fees download automatically upon release. For unpaid students, click <strong>Allow Unpaid</strong> to grant an exception.</p>
+            <p class="text-2xs text-gray-500">Students who paid fees download automatically upon release. For unpaid students, click <strong>Allow Unpaid</strong> to grant an exception.</p>
           </div>
           <select v-model="feeFilter" class="odoo-input !w-auto !py-1 !text-xs">
             <option value="All">All Students</option>
@@ -274,10 +261,14 @@
                 <td colspan="8" class="py-8 text-center text-xs text-gray-500">No students match the current filter.</td>
               </tr>
               <tr v-for="st in filteredStudents" :key="st.student">
-                <td class="font-mono text-xs font-semibold text-[#714B67]">{{ st.hall_ticket_no }}</td>
+                <td class="font-mono text-xs font-semibold text-brand">{{ st.hall_ticket_no }}</td>
                 <td>
-                  <div class="font-semibold text-gray-900 text-xs">{{ st.student_name }}</div>
-                  <div class="text-[11px] text-gray-400 font-mono">{{ st.student }}</div>
+<div class="flex items-center gap-3">
+                  <PersonAvatar :name="st.student_name" />
+                  <div class="min-w-0"><div class="font-semibold text-gray-900 text-xs">{{ st.student_name }}</div>
+                  <div class="text-2xs text-gray-400 font-mono">{{ st.student }}</div>
+                  </div>
+                  </div>
                 </td>
                 <td class="text-xs text-gray-700">{{ st.section || '—' }} <span v-if="st.roll_number" class="text-gray-400">· #{{ st.roll_number }}</span></td>
                 <td class="text-center text-xs font-semibold tabular-nums" :class="(st.attendance_pct ?? 100) < (activeProgram.config.min_attendance_pct || 75) ? 'text-rose-600' : 'text-emerald-700'">
@@ -303,13 +294,13 @@
                   </span>
                 </td>
                 <td class="text-right">
-                  <span v-if="st.is_paid" class="text-[11px] text-emerald-700 font-medium">Auto (Paid)</span>
-                  <span v-else-if="st.class_override && !st.admin_override" class="text-[11px] text-[#017E84] font-medium">Class Override ON</span>
+                  <span v-if="st.is_paid" class="text-2xs text-emerald-700 font-medium">Auto (Paid)</span>
+                  <span v-else-if="st.class_override && !st.admin_override" class="text-2xs text-tide font-medium">Class Override ON</span>
                   <button
                     v-else-if="!st.admin_override"
                     type="button"
                     @click="toggleStudentOverride(st, true)"
-                    class="odoo-btn-primary !py-1 !px-2.5 !text-[11px]"
+                    class="odoo-btn-primary !py-1 !px-2.5 !text-2xs"
                   >
                     Allow Unpaid
                   </button>
@@ -317,7 +308,7 @@
                     v-else
                     type="button"
                     @click="toggleStudentOverride(st, false)"
-                    class="rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
+                    class="rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1 text-2xs font-semibold text-rose-700 hover:bg-rose-100"
                   >
                     Revoke Override
                   </button>
@@ -332,8 +323,10 @@
 </template>
 
 <script setup>
+import PersonAvatar from '@/components/PersonAvatar.vue'
+import StatCard from '@/components/StatCard.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Clock, Save, Send } from 'lucide-vue-next'
+import { Clock, Save, Send, Users, CheckCircle2, AlertTriangle, Ticket } from 'lucide-vue-next'
 import { portalCall } from '@/lib/api'
 import OdooControlPanel from '@/components/odoo/OdooControlPanel.vue'
 

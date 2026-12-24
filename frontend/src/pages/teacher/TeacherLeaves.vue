@@ -1,10 +1,10 @@
 <template>
-  <div class="max-w-6xl mx-auto space-y-4">
+  <div class="space-y-4">
     <OdooControlPanel
       title="Student Leave Requests"
       breadcrumb="Leaves"
       subtitle="Approving a leave automatically updates native Student Attendance records."
-      :record-count="`${requests.length} request(s)`"
+      :record-count="`${$plural(requests.length, 'request')}`"
     >
       <template #filters>
         <select v-model="selectedSection" @change="loadLeaves()" class="odoo-input !w-auto !py-1 !text-xs">
@@ -25,14 +25,14 @@
             class="inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition border"
             :class="
               selectedStatus === tab
-                ? 'bg-[#714B67] text-white border-[#714B67]'
-                : 'bg-[#F8F9FA] text-gray-600 border-[#DEE2E6] hover:bg-gray-100'
+                ? 'bg-brand text-white border-brand'
+                : 'bg-panel text-gray-600 border-line hover:bg-gray-100'
             "
           >
             <span>{{ tab }}</span>
             <span
-              class="rounded px-1.5 py-0.2 text-[10px] font-semibold tabular-nums"
-              :class="selectedStatus === tab ? 'bg-white/20 text-white' : 'bg-white text-gray-700 border border-[#E5E7EB]'"
+              class="rounded px-1.5 py-0.2 text-3xs font-semibold tabular-nums"
+              :class="selectedStatus === tab ? 'bg-white/20 text-white' : 'bg-white text-gray-700 border border-line-soft'"
             >
               {{ counts[tab] ?? 0 }}
             </span>
@@ -52,9 +52,7 @@
 
     <!-- Requests Table -->
     <div class="bg-white border border-slate-200/80 rounded-xl shadow-sm overflow-hidden">
-      <div v-if="loading" class="p-10 text-center text-sm text-slate-500">
-        Loading leave requests...
-      </div>
+      <SkeletonRows v-if="loading" />
 
       <div v-else-if="!requests.length" class="p-10 text-center text-sm text-slate-500">
         No {{ selectedStatus.toLowerCase() }} leave requests found.
@@ -75,8 +73,12 @@
           <tbody>
             <tr v-for="req in requests" :key="req.name" class="hover:bg-slate-50/60">
               <td class="px-4 py-3.5">
-                <div class="font-semibold text-slate-900">{{ req.student_name }}</div>
+<div class="flex items-center gap-3">
+                <PersonAvatar :name="req.student_name" />
+                <div class="min-w-0"><div class="font-semibold text-slate-900">{{ req.student_name }}</div>
                 <div class="text-xs font-mono text-slate-500">{{ req.student }}</div>
+                </div>
+                </div>
               </td>
               <td class="px-4 py-3.5">
                 <span class="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-700">
@@ -84,12 +86,12 @@
                 </span>
               </td>
               <td class="px-4 py-3.5 text-xs text-slate-700">
-                <div class="font-medium">{{ req.from_date }} → {{ req.to_date }}</div>
-                <div class="text-slate-500">{{ req.total_leave_days }} day(s)</div>
+                <div class="font-medium">{{ $date(req.from_date) }} → {{ $date(req.to_date) }}</div>
+                <div class="text-slate-500">{{ $plural(req.total_leave_days, 'day') }}</div>
               </td>
               <td class="px-4 py-3.5 text-xs text-slate-700 max-w-xs">
                 <div>{{ req.reason }}</div>
-                <div v-if="req.remark" class="mt-1 text-[11px] text-slate-500 italic">{{ req.remark }}</div>
+                <div v-if="req.remark" class="mt-1 text-2xs text-slate-500 italic">{{ req.remark }}</div>
               </td>
               <td class="px-4 py-3.5">
                 <span class="rounded-full px-2.5 py-0.5 text-xs font-semibold" :class="statusBadge(req.status)">
@@ -109,7 +111,7 @@
                   <button
                     type="button"
                     :disabled="busyId === req.name"
-                    @click="handleReview(req, 'reject')"
+                    @click="rejecting = req"
                     class="rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 disabled:opacity-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition"
                   >
                     Reject
@@ -122,12 +124,21 @@
         </table>
       </div>
     </div>
+    <RejectLeaveModal
+      :request="rejecting"
+      :busy="Boolean(busyId)"
+      @close="rejecting = null"
+      @confirm="(remark) => handleReview(rejecting, 'reject', remark)"
+    />
   </div>
 </template>
 
 <script setup>
+import PersonAvatar from '@/components/PersonAvatar.vue'
+import SkeletonRows from '@/components/SkeletonRows.vue'
 import { onMounted, ref } from 'vue'
 import { portalCall } from '@/lib/api'
+import RejectLeaveModal from '@/components/RejectLeaveModal.vue'
 import { CheckCircle2 } from 'lucide-vue-next'
 import OdooControlPanel from '@/components/odoo/OdooControlPanel.vue'
 
@@ -167,15 +178,14 @@ async function loadLeaves() {
   }
 }
 
-async function handleReview(req, action) {
+const rejecting = ref(null)
+
+async function handleReview(req, action, remark = '') {
   busyId.value = req.name
   error.value = ''
   feedback.value = ''
   try {
-    const res = await portalCall('review_leave_request', {
-      name: req.name,
-      action,
-    })
+    const res = await portalCall('review_leave_request', { name: req.name, action, remark })
     feedback.value =
       action === 'approve'
         ? `Approved leave request ${res.name} for ${req.student_name}. Student Attendance has been updated.`
@@ -184,6 +194,7 @@ async function handleReview(req, action) {
   } catch (err) {
     error.value = err.message || 'Failed to process leave request'
   } finally {
+    rejecting.value = null
     busyId.value = ''
   }
 }

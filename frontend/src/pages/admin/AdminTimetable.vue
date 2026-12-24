@@ -15,7 +15,7 @@
       title="Master Timetable & Conflict Console"
       breadcrumb="Timetable"
       subtitle="Click any cell to schedule or click a class to edit."
-      :record-count="`${schedules.length} class(es)`"
+      :record-count="`${$plural(schedules.length, 'class')}`"
     >
       <template #primary-action>
         <div class="flex items-center gap-2">
@@ -24,7 +24,7 @@
             @click="openGenModal"
             class="odoo-btn-secondary"
           >
-            <CalendarRange class="h-3.5 w-3.5 text-[#017E84]" />
+            <CalendarRange class="h-3.5 w-3.5 text-tide" />
             Generate Semester
           </button>
           <button
@@ -85,8 +85,8 @@
     />
 
     <!-- Semester Timetable Generator Modal -->
-    <div v-if="genOpen" class="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-      <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-xl border border-[#DEE2E6]">
+    <div v-if="genOpen" class="fixed inset-0 z-50 bg-slate-900/50 modal-scrim flex items-center justify-center p-4">
+      <div class="bg-white rounded-xl max-w-md w-full p-6 shadow-xl border border-line">
         <h3 class="text-base font-bold text-gray-900">Generate Recurring Timetable</h3>
         <p class="text-xs text-gray-500 mt-1">
           Copies the Mon–Fri classes from the selected source week across the target date range (automatically skips weekends, holidays, existing classes, and exam conflicts).
@@ -128,6 +128,7 @@
 </template>
 
 <script setup>
+import { plural } from '@/lib/format'
 import { onMounted, reactive, ref } from 'vue'
 import { CalendarRange, Plus } from 'lucide-vue-next'
 import { portalCall } from '@/lib/api'
@@ -142,7 +143,7 @@ const weekStart = ref(getMondayStr(new Date()))
 const toast = reactive({ msg: '', type: 'success' })
 
 const filters = reactive({
-  student_group: 'BCA-2026-A',
+  student_group: 'All',
   instructor: 'All',
   room: 'All',
 })
@@ -180,8 +181,8 @@ async function runGenerateSemester() {
   try {
     const res = await portalCall('generate_semester_timetable', { ...genForm })
     genOpen.value = false
-    toast.type = 'success'
-    toast.msg = `Generated ${res.created} class(es) from ${res.start_date} to ${res.end_date} (${res.skipped} skipped, ${res.holidays_skipped} holiday day(s)).`
+    toast.type = res.created || !res.skip_reason ? 'success' : 'error'
+    toast.msg = `Generated ${plural(res.created, 'class')} from ${res.start_date} to ${res.end_date} (${res.skipped} skipped, ${plural(res.holidays_skipped, 'holiday')}).${res.skip_reason ? ` First skipped: ${res.skip_reason}` : ''}`
     await loadTimetable()
   } catch (err) {
     toast.type = 'error'
@@ -212,6 +213,10 @@ async function loadOptions() {
   options.all_courses = res.all_courses || []
   options.instructors = res.instructors || []
   options.rooms = res.rooms || []
+  // Start on one section: showing every section at once is unreadable
+  if (!options.sections.some((s) => s.name === filters.student_group)) {
+    filters.student_group = options.sections[0]?.name || 'All'
+  }
 }
 
 async function loadTimetable() {
@@ -226,6 +231,9 @@ async function loadTimetable() {
     weekStart.value = res.week_start || weekStart.value
     schedules.value = res.schedules || []
     exams.value = res.exams || []
+  } catch (err) {
+    toast.type = 'error'
+    toast.msg = err.message || 'Failed to load timetable'
   } finally {
     loading.value = false
   }
@@ -277,7 +285,12 @@ async function onScheduleMutated(msg) {
 }
 
 onMounted(async () => {
-  await loadOptions()
+  try {
+    await loadOptions()
+  } catch (err) {
+    toast.type = 'error'
+    toast.msg = err.message || 'Failed to load timetable options'
+  }
   await loadTimetable()
 })
 </script>

@@ -26,6 +26,20 @@ export function resolveFileUrl(url) {
   return url
 }
 
+// These report a 401 to their caller, which decides what to do
+const SESSION_METHODS = ['login', 'logout', 'me']
+
+/** The error is the last message; earlier ones are notices raised along the way. */
+function lastServerMessage(raw) {
+  try {
+    const last = JSON.parse(JSON.parse(raw).at(-1))
+    const html = new DOMParser().parseFromString(last?.message || '', 'text/html')
+    return (html.body.textContent || '').trim()
+  } catch {
+    return ''
+  }
+}
+
 /**
  * Call a whitelisted portal_api method using X-Edu-Token and credentials: 'omit'
  * so Frappe Desk (/desk) sid cookies remain completely untouched.
@@ -49,15 +63,12 @@ export async function portalCall(method, params = null) {
 
   const data = await res.json().catch(() => ({}))
   if (!res.ok || data.exc) {
-    let msg = data.message || `Request failed (${res.status})`
-    if (data._server_messages) {
-      try {
-        const parsed = JSON.parse(data._server_messages)
-        const first = JSON.parse(parsed[0])
-        if (first?.message) msg = first.message
-      } catch {
-        // fallback to default msg
-      }
+    const fallback = typeof data.message === 'string' ? data.message : ''
+    const msg = lastServerMessage(data._server_messages) || fallback || `Request failed (${res.status})`
+    // The session ended while the page was open: return to the sign-in page
+    if (res.status === 401 && token && !SESSION_METHODS.includes(method)) {
+      clearToken()
+      window.location.assign('/edu-portal/login')
     }
     const err = new Error(msg)
     err.status = res.status

@@ -37,9 +37,12 @@ export const useAuthStore = defineStore('edu-auth', () => {
       user.value = data
       initialized.value = true
       return data
-    } catch {
-      clearToken()
-      user.value = null
+    } catch (err) {
+      // A dropped connection or server restart is not a sign-out
+      if (err.status === 401 || err.status === 403) {
+        clearToken()
+        user.value = null
+      }
       initialized.value = true
       return null
     }

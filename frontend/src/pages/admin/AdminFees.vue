@@ -1,5 +1,5 @@
 <template>
-  <div class="max-w-7xl mx-auto flex flex-col gap-5">
+  <div class="flex flex-col gap-5">
     <div class="print:hidden flex flex-col gap-4">
       <OdooControlPanel
         title="Fees & Finance Console"
@@ -10,9 +10,9 @@
         search-placeholder="Search student name, ID, or invoice..."
         :record-count="
           activeTab === 'invoices'
-            ? `${(overview.invoices || []).length} invoice(s)`
+            ? `${$plural((overview.invoices || []).length, 'invoice')}`
             : activeTab === 'students'
-            ? `${filteredStudents.length} student(s)`
+            ? `${$plural(filteredStudents.length, 'student')}`
             : null
         "
         @update:search="loadOverview"
@@ -49,6 +49,13 @@
           </select>
         </template>
 
+        <template v-if="activeTab === 'invoices' || activeTab === 'students'" #actions>
+          <button type="button" @click="exportCsv" class="odoo-btn-secondary !py-1.5">
+            <Download class="h-3.5 w-3.5" />
+            <span class="hidden sm:inline">Export CSV</span>
+          </button>
+        </template>
+
         <template #bottom>
           <div class="flex flex-wrap items-center gap-1.5">
             <button
@@ -59,8 +66,8 @@
               class="rounded-md px-3 py-1.5 text-xs font-medium border transition"
               :class="
                 activeTab === tab.id
-                  ? 'bg-[#714B67] text-white border-[#714B67]'
-                  : 'bg-[#F8F9FA] text-gray-600 border-[#DEE2E6] hover:bg-gray-100'
+                  ? 'bg-brand text-white border-brand'
+                  : 'bg-panel text-gray-600 border-line hover:bg-gray-100'
               "
             >
               {{ tab.label }}
@@ -79,32 +86,11 @@
 
       <!-- TAB 1: INVOICES & COLLECTIONS -->
       <div v-if="activeTab === 'invoices'" class="flex flex-col gap-4">
-        <div class="grid grid-cols-2 lg:grid-cols-5 gap-3.5">
-          <div class="odoo-card border-t-2 border-t-[#714B67] p-4">
-            <p class="text-[11px] font-semibold text-gray-500 uppercase">Total Billed</p>
-            <p class="mt-1.5 text-xl font-bold text-gray-900 tabular-nums">₹{{ formatCurrency(overview.kpis?.total_billed) }}</p>
-            <p class="mt-0.5 text-[11px] text-gray-500 tabular-nums">{{ overview.kpis?.total_invoices ?? 0 }} invoices</p>
-          </div>
-          <div class="odoo-card border-t-2 border-t-emerald-500 p-4">
-            <p class="text-[11px] font-semibold text-emerald-700 uppercase">Collected</p>
-            <p class="mt-1.5 text-xl font-bold text-emerald-600 tabular-nums">₹{{ formatCurrency(overview.kpis?.total_collected) }}</p>
-            <p class="mt-0.5 text-[11px] text-gray-500 tabular-nums">{{ overview.kpis?.paid_count ?? 0 }} paid</p>
-          </div>
-          <div class="odoo-card border-t-2 border-t-amber-500 p-4">
-            <p class="text-[11px] font-semibold text-amber-700 uppercase">Pending</p>
-            <p class="mt-1.5 text-xl font-bold text-amber-600 tabular-nums">₹{{ formatCurrency(overview.kpis?.total_pending) }}</p>
-            <p class="mt-0.5 text-[11px] text-gray-500 tabular-nums">{{ overview.kpis?.pending_count ?? 0 }} pending</p>
-          </div>
-          <div class="odoo-card border-t-2 border-t-rose-500 p-4">
-            <p class="text-[11px] font-semibold text-rose-700 uppercase">Overdue</p>
-            <p class="mt-1.5 text-xl font-bold text-rose-600 tabular-nums">₹{{ formatCurrency(overview.kpis?.total_overdue) }}</p>
-            <p class="mt-0.5 text-[11px] text-gray-500 tabular-nums">{{ overview.kpis?.overdue_count ?? 0 }} overdue</p>
-          </div>
-          <div class="odoo-card border-t-2 border-t-[#017E84] p-4">
-            <p class="text-[11px] font-semibold text-[#017E84] uppercase">Collection %</p>
-            <p class="mt-1.5 text-xl font-bold text-[#017E84] tabular-nums">{{ overview.kpis?.collection_pct ?? 0 }}%</p>
-            <p class="mt-0.5 text-[11px] text-gray-500">Campus realization</p>
-          </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <StatCard :icon="Receipt" label="Total billed" :value="overview.kpis?.total_billed ?? 0" tone="brand" prefix="₹" :hint="$plural(overview.kpis?.total_invoices, 'invoice')" />
+          <StatCard :icon="CheckCircle2" label="Collected" :value="overview.kpis?.total_collected ?? 0" tone="good" prefix="₹" :meter="overview.kpis?.collection_pct ?? 0" :hint="`${overview.kpis?.collection_pct ?? 0}% of billing · ${overview.kpis?.paid_count ?? 0} paid`" />
+          <StatCard :icon="Clock" label="Pending" :value="overview.kpis?.total_pending ?? 0" tone="warn" prefix="₹" :meter="overview.kpis?.total_billed ? (overview.kpis.total_pending / overview.kpis?.total_billed) * 100 : 0" :hint="$plural(overview.kpis?.pending_count, 'invoice')" />
+          <StatCard :icon="AlertTriangle" label="Overdue" :value="overview.kpis?.total_overdue ?? 0" tone="bad" prefix="₹" :meter="overview.kpis?.total_billed ? (overview.kpis.total_overdue / overview.kpis?.total_billed) * 100 : 0" :hint="$plural(overview.kpis?.overdue_count, 'invoice')" />
         </div>
 
         <!-- Invoices Table -->
@@ -129,17 +115,21 @@
                 <tr v-for="inv in overview.invoices || []" :key="inv.name">
                   <td>
                     <div class="font-semibold text-gray-900">{{ inv.name }}</div>
-                    <div class="text-[11px] text-gray-400 tabular-nums">{{ inv.posting_date }}</div>
+                    <div class="text-2xs text-gray-400 tabular-nums">{{ $date(inv.posting_date) }}</div>
                   </td>
                   <td>
-                    <div class="font-semibold text-gray-900">{{ inv.student_name }}</div>
-                    <div class="text-[11px] text-gray-400 font-mono">{{ inv.student }}</div>
+<div class="flex items-center gap-3">
+                    <PersonAvatar :name="inv.student_name" />
+                    <div class="min-w-0"><div class="font-semibold text-gray-900">{{ inv.student_name }}</div>
+                    <div class="text-2xs text-gray-400 font-mono">{{ inv.student }}</div>
+                    </div>
+                    </div>
                   </td>
                   <td class="text-xs text-gray-700">{{ inv.section || inv.program }}</td>
-                  <td class="text-xs text-gray-700 tabular-nums">{{ inv.due_date }}</td>
+                  <td class="text-xs text-gray-700 tabular-nums">{{ $date(inv.due_date) }}</td>
                   <td class="text-right tabular-nums">
                     <div class="font-bold text-gray-900">₹{{ formatCurrency(inv.grand_total) }}</div>
-                    <div v-if="inv.outstanding_amount > 0" class="text-[11px] text-rose-600">
+                    <div v-if="inv.outstanding_amount > 0" class="text-2xs text-rose-600">
                       Due: ₹{{ formatCurrency(inv.outstanding_amount) }}
                     </div>
                   </td>
@@ -154,22 +144,22 @@
                         v-if="inv.outstanding_amount > 0"
                         type="button"
                         @click="openRecordPayment(inv)"
-                        class="odoo-btn-primary !py-1 !px-2.5 !text-[11px]"
+                        class="odoo-btn-primary !py-1 !px-2.5 !text-2xs"
                       >
                         Record Payment
                       </button>
                       <button
-                        v-else
+                        v-if="inv.paid_amount > 0"
                         type="button"
                         @click="openReceipt(inv.name)"
-                        class="rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                        class="rounded-md border border-slate-200 px-2.5 py-1 text-2xs font-semibold text-slate-700 hover:bg-slate-50"
                       >
                         Receipt
                       </button>
                       <a
                         :href="`/desk/sales-invoice/${inv.name}`"
                         target="_blank"
-                        class="rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                        class="rounded-md border border-slate-200 px-2.5 py-1 text-2xs font-semibold text-slate-700 hover:bg-slate-50"
                       >
                         Desk ↗
                       </a>
@@ -184,37 +174,10 @@
 
       <!-- TAB 2: PAID / NOT PAID STUDENTS -->
       <div v-if="activeTab === 'students'" class="flex flex-col gap-4">
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
-          <button
-            type="button"
-            @click="studentStatusFilter = 'All'"
-            class="odoo-card border-t-2 border-t-[#714B67] p-4 text-left hover:shadow-md transition"
-            :class="studentStatusFilter === 'All' ? 'ring-2 ring-[#714B67]/25' : ''"
-          >
-            <p class="text-[11px] font-semibold text-gray-500 uppercase">Total Students</p>
-            <p class="mt-1.5 text-2xl font-bold text-gray-900 tabular-nums">{{ (overview.students || []).length }}</p>
-            <p class="mt-0.5 text-[11px] text-gray-500">Click to show all</p>
-          </button>
-          <button
-            type="button"
-            @click="studentStatusFilter = 'Paid'"
-            class="odoo-card border-t-2 border-t-emerald-500 p-4 text-left hover:shadow-md transition"
-            :class="studentStatusFilter === 'Paid' ? 'ring-2 ring-emerald-500/30' : ''"
-          >
-            <p class="text-[11px] font-semibold text-emerald-700 uppercase">Paid Students</p>
-            <p class="mt-1.5 text-2xl font-bold text-emerald-600 tabular-nums">{{ overview.kpis?.paid_students_count ?? 0 }}</p>
-            <p class="mt-0.5 text-[11px] text-gray-500">Zero balance remaining</p>
-          </button>
-          <button
-            type="button"
-            @click="studentStatusFilter = 'Not Paid'"
-            class="odoo-card border-t-2 border-t-rose-500 p-4 text-left hover:shadow-md transition"
-            :class="studentStatusFilter === 'Not Paid' ? 'ring-2 ring-rose-500/30' : ''"
-          >
-            <p class="text-[11px] font-semibold text-rose-700 uppercase">Not Paid Students</p>
-            <p class="mt-1.5 text-2xl font-bold text-rose-600 tabular-nums">{{ overview.kpis?.unpaid_students_count ?? 0 }}</p>
-            <p class="mt-0.5 text-[11px] text-gray-500">Pending or overdue fees</p>
-          </button>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <StatCard :icon="Users" label="All students" :value="(overview.students || []).length" tone="brand" :hint="'Click a card to filter the list'" button :selected="studentStatusFilter === 'All'" @click="studentStatusFilter = 'All'" />
+          <StatCard :icon="CheckCircle2" label="Fully paid" :value="overview.kpis?.paid_students_count ?? 0" tone="good" :meter="(overview.students || []).length ? (overview.kpis?.paid_students_count / (overview.students || []).length) * 100 : 0" :hint="'Nothing left to pay'" button :selected="studentStatusFilter === 'Paid'" @click="studentStatusFilter = 'Paid'" />
+          <StatCard :icon="AlertTriangle" label="Not paid" :value="overview.kpis?.unpaid_students_count ?? 0" tone="bad" :meter="(overview.students || []).length ? (overview.kpis?.unpaid_students_count / (overview.students || []).length) * 100 : 0" :hint="'Pending or overdue'" button :selected="studentStatusFilter === 'Not Paid'" @click="studentStatusFilter = 'Not Paid'" />
         </div>
 
         <div class="odoo-card overflow-hidden">
@@ -237,8 +200,12 @@
                 </tr>
                 <tr v-for="st in filteredStudents" :key="st.student">
                   <td>
-                    <div class="font-semibold text-gray-900">{{ st.student_name }}</div>
-                    <div class="text-[11px] text-gray-400 font-mono">{{ st.student }}</div>
+<div class="flex items-center gap-3">
+                    <PersonAvatar :name="st.student_name" />
+                    <div class="min-w-0"><div class="font-semibold text-gray-900">{{ st.student_name }}</div>
+                    <div class="text-2xs text-gray-400 font-mono">{{ st.student }}</div>
+                    </div>
+                    </div>
                   </td>
                   <td class="text-xs text-gray-700">{{ st.section || st.program || '—' }}</td>
                   <td class="text-right text-xs font-medium text-gray-700 tabular-nums">₹{{ formatCurrency(st.total_billed) }}</td>
@@ -253,10 +220,10 @@
                   </td>
                   <td class="text-right">
                     <button
-                      v-if="st.outstanding_amount > 0 && st.latest_invoice"
+                      v-if="st.payable_invoice"
                       type="button"
-                      @click="openRecordPayment({ name: st.latest_invoice, student_name: st.student_name, outstanding_amount: st.outstanding_amount })"
-                      class="odoo-btn-primary !py-1 !px-2.5 !text-[11px]"
+                      @click="openRecordPayment({ name: st.payable_invoice, student_name: st.student_name, outstanding_amount: st.payable_amount })"
+                      class="odoo-btn-primary !py-1 !px-2.5 !text-2xs"
                     >
                       Record Payment
                     </button>
@@ -264,11 +231,11 @@
                       v-else-if="st.latest_invoice"
                       type="button"
                       @click="openReceipt(st.latest_invoice)"
-                      class="rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-50"
+                      class="rounded-md border border-slate-200 px-2.5 py-1 text-2xs font-semibold text-slate-700 hover:bg-slate-50"
                     >
                       Receipt
                     </button>
-                    <span v-else class="text-[11px] text-gray-400">—</span>
+                    <span v-else class="text-2xs text-gray-400">—</span>
                   </td>
                 </tr>
               </tbody>
@@ -285,7 +252,7 @@
             <button
               type="button"
               @click="openStructureModal"
-              class="rounded-lg bg-[#0f172a] px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-800"
+              class="rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white hover:bg-brand-hover"
             >
               + New Fee Structure
             </button>
@@ -299,7 +266,7 @@
                 </div>
                 <div class="flex items-center gap-3">
                   <span class="text-base font-bold text-slate-900">₹{{ formatCurrency(fs.total_amount) }}</span>
-                  <a :href="`/desk/fee-structure/${fs.name}`" target="_blank" class="rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
+                  <a :href="`/desk/fee-structure/${fs.name}`" target="_blank" class="rounded-md border border-slate-200 px-2.5 py-1 text-2xs font-semibold text-slate-700">
                     Desk ↗
                   </a>
                 </div>
@@ -316,11 +283,11 @@
         <div class="lg:col-span-4 bg-white border border-slate-200/80 rounded-xl shadow-sm overflow-hidden h-fit">
           <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200 flex items-center justify-between">
             <h3 class="text-sm font-semibold text-slate-900">Fee Categories</h3>
-            <a href="/desk/fee-category" target="_blank" class="text-[11px] font-semibold text-indigo-600 hover:underline">Desk ↗</a>
+            <a href="/desk/fee-category" target="_blank" class="text-2xs font-semibold text-indigo-600 hover:underline">Desk ↗</a>
           </div>
           <div class="p-4 flex gap-2 border-b border-slate-100">
             <input v-model="newCategoryName" type="text" placeholder="e.g., Sports Fee" class="flex-1 rounded-lg border border-slate-200 px-3 py-1.5 text-xs" />
-            <button type="button" @click="addCategory" class="rounded-lg bg-[#0f172a] px-3 py-1.5 text-xs font-semibold text-white">Add</button>
+            <button type="button" @click="addCategory" class="rounded-lg bg-navy px-3 py-1.5 text-xs font-semibold text-white">Add</button>
           </div>
           <div class="p-4 flex flex-wrap gap-2">
             <span v-for="cat in setup.fee_categories || []" :key="cat.name" class="rounded-lg bg-indigo-50 text-indigo-800 px-2.5 py-1 text-xs font-semibold">
@@ -337,7 +304,7 @@
           <div class="space-y-3 text-xs">
             <div>
               <label class="block font-semibold text-slate-600 mb-1">Fee Structure *</label>
-              <select v-model="schedForm.fee_structure" class="w-full rounded-lg border border-slate-200 px-3 py-2">
+              <select v-model="schedForm.fee_structure" class="w-full rounded-lg border border-slate-200 pl-3 pr-8 py-2">
                 <option v-for="fs in setup.fee_structures || []" :key="fs.name" :value="fs.name">
                   {{ fs.name }} ({{ fs.program }} · ₹{{ formatCurrency(fs.total_amount) }})
                 </option>
@@ -345,7 +312,7 @@
             </div>
             <div>
               <label class="block font-semibold text-slate-600 mb-1">Target Section *</label>
-              <select v-model="schedForm.student_group" class="w-full rounded-lg border border-slate-200 px-3 py-2">
+              <select v-model="schedForm.student_group" class="w-full rounded-lg border border-slate-200 pl-3 pr-8 py-2">
                 <option v-for="s in setup.sections || []" :key="s.name" :value="s.name">
                   {{ s.student_group_name }} ({{ s.program }})
                 </option>
@@ -359,7 +326,7 @@
               type="button"
               :disabled="generating"
               @click="generateSectionFees"
-              class="w-full rounded-xl bg-[#0f172a] hover:bg-slate-800 disabled:opacity-50 py-2.5 text-xs font-semibold text-white"
+              class="w-full rounded-xl bg-brand hover:bg-brand-hover disabled:opacity-50 py-2.5 text-xs font-semibold text-white"
             >
               {{ generating ? 'Generating Invoices...' : 'Submit Fee Schedule & Generate Invoices' }}
             </button>
@@ -375,12 +342,12 @@
               <div>
                 <div class="text-sm font-semibold text-slate-900">{{ fsc.name }} · {{ fsc.program }}</div>
                 <div class="text-xs text-slate-500">
-                  Sections: {{ (fsc.student_groups || []).map(g => g.student_group).join(', ') }} · Due: {{ fsc.due_date }}
+                  Sections: {{ (fsc.student_groups || []).map(g => g.student_group).join(', ') }} · Due: {{ $date(fsc.due_date) }}
                 </div>
               </div>
               <div class="flex items-center gap-2.5">
-                <span class="rounded-full bg-emerald-50 text-emerald-700 px-2.5 py-0.5 text-[11px] font-semibold">{{ fsc.status }}</span>
-                <a :href="`/desk/fee-schedule/${fsc.name}`" target="_blank" class="rounded-md border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-700">
+                <span class="rounded-full bg-emerald-50 text-emerald-700 px-2.5 py-0.5 text-2xs font-semibold">{{ fsc.status }}</span>
+                <a :href="`/desk/fee-schedule/${fsc.name}`" target="_blank" class="rounded-md border border-slate-200 px-2.5 py-1 text-2xs font-semibold text-slate-700">
                   Desk ↗
                 </a>
               </div>
@@ -391,19 +358,32 @@
     </div>
 
     <!-- Record Payment Modal -->
-    <div v-if="paymentInv" class="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 print:hidden">
+    <div v-if="paymentInv" class="fixed inset-0 z-50 bg-slate-900/50 modal-scrim flex items-center justify-center p-4 print:hidden">
       <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-xl border border-slate-200">
         <h3 class="text-base font-bold text-slate-900">Record Payment ({{ paymentInv.name }})</h3>
         <p class="text-xs text-slate-500 mt-1">{{ paymentInv.student_name }} · Outstanding: ₹{{ formatCurrency(paymentInv.outstanding_amount) }}</p>
         <div class="mt-4 space-y-3 text-xs">
           <div>
             <label class="block font-semibold text-slate-600 mb-1">Payment Mode</label>
-            <select v-model="payForm.payment_method" class="w-full rounded-lg border border-slate-200 px-3 py-2">
+            <select v-model="payForm.payment_method" class="w-full rounded-lg border border-slate-200 pl-3 pr-8 py-2">
               <option value="Cash">Cash</option>
               <option value="UPI">UPI</option>
               <option value="Bank Transfer">Bank Transfer</option>
               <option value="Card">Card</option>
             </select>
+          </div>
+          <div>
+            <label for="pay-amount" class="block font-semibold text-slate-600 mb-1">Amount (₹)</label>
+            <input
+              id="pay-amount"
+              v-model.number="payForm.amount"
+              type="number"
+              min="1"
+              step="0.01"
+              :max="paymentInv.outstanding_amount"
+              class="w-full rounded-lg border border-slate-200 px-3 py-2"
+            />
+            <p class="mt-1 text-2xs text-slate-500">Enter less than the balance to record an instalment.</p>
           </div>
           <div>
             <label class="block font-semibold text-slate-600 mb-1">Reference No.</label>
@@ -420,20 +400,20 @@
     </div>
 
     <!-- New Fee Structure Modal -->
-    <div v-if="showStructureModal" class="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4 print:hidden">
+    <div v-if="showStructureModal" class="fixed inset-0 z-50 bg-slate-900/50 modal-scrim flex items-center justify-center p-4 print:hidden">
       <div class="bg-white rounded-2xl max-w-lg w-full p-6 shadow-xl border border-slate-200">
         <h3 class="text-base font-bold text-slate-900">New Fee Structure</h3>
         <div class="mt-4 space-y-3 text-xs">
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block font-semibold text-slate-600 mb-1">Program *</label>
-              <select v-model="structForm.program" class="w-full rounded-lg border border-slate-200 px-3 py-2">
+              <select v-model="structForm.program" class="w-full rounded-lg border border-slate-200 pl-3 pr-8 py-2">
                 <option v-for="p in setup.programs || []" :key="p.name" :value="p.name">{{ p.program_name }}</option>
               </select>
             </div>
             <div>
               <label class="block font-semibold text-slate-600 mb-1">Academic Year *</label>
-              <select v-model="structForm.academic_year" class="w-full rounded-lg border border-slate-200 px-3 py-2">
+              <select v-model="structForm.academic_year" class="w-full rounded-lg border border-slate-200 pl-3 pr-8 py-2">
                 <option v-for="y in setup.academic_years || []" :key="y.name" :value="y.name">{{ y.name }}</option>
               </select>
             </div>
@@ -446,7 +426,7 @@
           </div>
           <div class="space-y-2 max-h-56 overflow-y-auto">
             <div v-for="(c, idx) in structForm.components" :key="idx" class="flex items-center gap-2">
-              <select v-model="c.fees_category" class="flex-1 rounded-lg border border-slate-200 px-2.5 py-1.5">
+              <select v-model="c.fees_category" class="flex-1 rounded-lg border border-slate-200 pl-3 pr-8.5 py-1.5">
                 <option v-for="cat in setup.fee_categories || []" :key="cat.name" :value="cat.name">{{ cat.category_name }}</option>
               </select>
               <input v-model.number="c.amount" type="number" min="1" class="w-28 rounded-lg border border-slate-200 px-2.5 py-1.5" />
@@ -456,7 +436,7 @@
         </div>
         <div class="mt-5 flex justify-end gap-2">
           <button type="button" @click="showStructureModal = false" class="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700">Cancel</button>
-          <button type="button" @click="submitStructure" class="rounded-lg bg-[#0f172a] px-4 py-2 text-xs font-semibold text-white">Save &amp; Submit</button>
+          <button type="button" @click="submitStructure" class="rounded-lg bg-navy px-4 py-2 text-xs font-semibold text-white">Save &amp; Submit</button>
         </div>
       </div>
     </div>
@@ -467,8 +447,14 @@
 </template>
 
 <script setup>
+import { plural } from '@/lib/format'
+import PersonAvatar from '@/components/PersonAvatar.vue'
+import StatCard from '@/components/StatCard.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { portalCall } from '@/lib/api'
+import { localDateStr } from '@/lib/dates'
+import { downloadCsv } from '@/lib/csv'
+import { Download, Receipt, CheckCircle2, Clock, AlertTriangle, Users } from 'lucide-vue-next'
 import FeeReceiptModal from '@/components/FeeReceiptModal.vue'
 import OdooControlPanel from '@/components/odoo/OdooControlPanel.vue'
 
@@ -488,7 +474,7 @@ const toast = ref('')
 
 const filters = reactive({ status: 'All', program: 'All', student_group: 'All', search: '' })
 const paymentInv = ref(null)
-const payForm = reactive({ payment_method: 'Cash', reference_no: '' })
+const payForm = reactive({ payment_method: 'Cash', reference_no: '', amount: 0 })
 const recordingPay = ref(false)
 const activeReceipt = ref(null)
 
@@ -538,14 +524,37 @@ async function loadSetup() {
     schedForm.student_group = setup.value.sections[0].name
   }
   if (!schedForm.due_date) {
-    schedForm.due_date = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10)
+    schedForm.due_date = localDateStr(14)
   }
+}
+
+function exportCsv() {
+  const common = [
+    ['Student ID', 'student'],
+    ['Student', 'student_name'],
+    ['Program', 'program'],
+    ['Section', 'section'],
+  ]
+  if (activeTab.value === 'students') {
+    downloadCsv(
+      `fee_status_${localDateStr()}.csv`,
+      [...common, ['Total Billed', 'total_billed'], ['Paid', 'paid_amount'], ['Balance Due', 'outstanding_amount'], ['Fee Status', 'fee_status']],
+      filteredStudents.value
+    )
+    return
+  }
+  downloadCsv(
+    `fee_invoices_${localDateStr()}.csv`,
+    [['Invoice', 'name'], ...common, ['Posting Date', 'posting_date'], ['Due Date', 'due_date'], ['Amount', 'grand_total'], ['Paid', 'paid_amount'], ['Balance Due', 'outstanding_amount'], ['Status', 'status']],
+    overview.value.invoices || []
+  )
 }
 
 function openRecordPayment(inv) {
   paymentInv.value = inv
   payForm.payment_method = 'Cash'
   payForm.reference_no = ''
+  payForm.amount = inv.outstanding_amount
 }
 
 async function submitRecordPayment() {
@@ -556,9 +565,12 @@ async function submitRecordPayment() {
       invoice_name: paymentInv.value.name,
       payment_method: payForm.payment_method,
       reference_no: payForm.reference_no,
+      amount: payForm.amount || 0,
     })
     paymentInv.value = null
-    toast.value = `Recorded Payment Entry ${res.payment_entry} for ${res.invoice_name}.`
+    toast.value =
+      `Recorded ₹${formatCurrency(res.paid_amount)} (${res.payment_entry}) for ${res.invoice_name}.` +
+      (res.outstanding_amount > 0 ? ` Balance due: ₹${formatCurrency(res.outstanding_amount)}.` : '')
     await loadOverview()
   } catch (err) {
     error.value = err.message || 'Failed to record payment'
@@ -617,7 +629,7 @@ async function generateSectionFees() {
   error.value = ''
   try {
     const res = await portalCall('create_fee_schedule_and_generate', { ...schedForm })
-    toast.value = `Fee Schedule ${res.fee_schedule} submitted; generated ${res.generated_count} Sales Invoice(s).`
+    toast.value = `Fee Schedule ${res.fee_schedule} submitted; ${plural(res.generated_count, 'invoice')} generated.`
     await Promise.all([loadSetup(), loadOverview()])
   } catch (err) {
     error.value = err.message || 'Failed to generate section fees'

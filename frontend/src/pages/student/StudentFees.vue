@@ -1,11 +1,11 @@
 <template>
-  <div class="max-w-6xl mx-auto flex flex-col gap-6">
+  <div class="flex flex-col gap-6">
     <div class="print:hidden flex flex-col gap-5">
       <OdooControlPanel
         title="Fees & Payment Receipts"
         breadcrumb="Finance"
         subtitle="View itemized fee invoices, pay pending dues securely, and download official payment receipts."
-        :record-count="`${invoices.length} invoice(s)`"
+        :record-count="`${$plural(invoices.length, 'invoice')}`"
       />
 
       <div v-if="error" class="rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-700">
@@ -18,25 +18,9 @@
 
       <!-- KPI Strip -->
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div class="odoo-card border-t-2 border-t-[#714B67] p-4">
-          <p class="text-[11px] font-semibold text-gray-500 uppercase tracking-wider">Total Billed</p>
-          <p class="mt-1.5 text-2xl font-bold text-gray-900 tabular-nums">₹{{ formatCurrency(summary.total_billed) }}</p>
-          <p class="mt-0.5 text-xs text-gray-500">Academic Year 2026–27</p>
-        </div>
-        <div class="odoo-card border-t-2 border-t-emerald-500 p-4">
-          <p class="text-[11px] font-semibold text-emerald-700 uppercase tracking-wider">Total Paid</p>
-          <p class="mt-1.5 text-2xl font-bold text-emerald-600 tabular-nums">₹{{ formatCurrency(summary.total_paid) }}</p>
-          <p class="mt-0.5 text-xs text-gray-500 tabular-nums">{{ summary.paid_count ?? 0 }} paid invoice(s)</p>
-        </div>
-        <div class="odoo-card border-t-2 p-4" :class="(summary.outstanding_amount || 0) > 0 ? 'border-t-amber-500' : 'border-t-[#017E84]'">
-          <p class="text-[11px] font-semibold uppercase tracking-wider" :class="(summary.outstanding_amount || 0) > 0 ? 'text-amber-700' : 'text-gray-500'">
-            Outstanding Balance
-          </p>
-          <p class="mt-1.5 text-2xl font-bold tabular-nums" :class="(summary.outstanding_amount || 0) > 0 ? 'text-amber-600' : 'text-emerald-600'">
-            ₹{{ formatCurrency(summary.outstanding_amount) }}
-          </p>
-          <p class="mt-0.5 text-xs text-gray-500 tabular-nums">{{ summary.unpaid_count ?? 0 }} unpaid invoice(s)</p>
-        </div>
+        <StatCard :icon="Receipt" label="Total billed" :value="summary.total_billed ?? 0" tone="brand" prefix="₹" :hint="`Academic year ${auth.schoolInfo?.academic_year || ''}`" />
+        <StatCard :icon="CheckCircle2" label="Paid so far" :value="summary.total_paid ?? 0" tone="good" prefix="₹" :meter="summary.total_billed ? (summary.total_paid / summary.total_billed) * 100 : 0" :hint="`${summary.total_billed ? Math.round((summary.total_paid / summary.total_billed) * 100) : 0}% of your fees`" />
+        <StatCard :icon="Clock" label="Left to pay" :value="summary.outstanding_amount ?? 0" :tone="!summary.outstanding_amount ? 'good' : nextDue && nextDue.days < 0 ? 'bad' : 'warn'" prefix="₹" :hint="dueHint" />
       </div>
 
       <!-- Invoices List -->
@@ -44,7 +28,7 @@
         <div class="px-5 py-3.5 bg-slate-50 border-b border-slate-200">
           <h3 class="text-sm font-semibold text-slate-900">Fee Invoices</h3>
         </div>
-        <div v-if="loading" class="p-8 text-center text-sm text-slate-500">Loading fee invoices...</div>
+        <SkeletonRows v-if="loading" />
         <div v-else-if="!invoices.length" class="p-8 text-center text-sm text-slate-500">No fee invoices found.</div>
         <div v-else class="divide-y divide-slate-100">
           <div v-for="inv in invoices" :key="inv.name" class="p-5 flex flex-col gap-3">
@@ -52,12 +36,12 @@
               <div>
                 <div class="flex items-center gap-2.5">
                   <span class="text-sm font-bold text-slate-900">{{ inv.name }}</span>
-                  <span class="rounded-full px-2.5 py-0.5 text-[11px] font-semibold" :class="statusClass(inv.status)">
+                  <span class="rounded-full px-2.5 py-0.5 text-2xs font-semibold" :class="statusClass(inv.status)">
                     {{ inv.status }}
                   </span>
                 </div>
                 <div class="text-xs text-slate-500 mt-0.5">
-                  Posted: {{ inv.posting_date }} · Due: {{ inv.due_date || '—' }}
+                  Posted: {{ $date(inv.posting_date) }} · Due: {{ $date(inv.due_date) || '—' }}
                   <span v-if="inv.fee_schedule"> · Schedule: {{ inv.fee_schedule }}</span>
                 </div>
               </div>
@@ -65,10 +49,10 @@
               <div class="flex items-center gap-3 ml-auto">
                 <div class="text-right">
                   <div class="text-base font-bold text-slate-900">₹{{ formatCurrency(inv.grand_total) }}</div>
-                  <div v-if="inv.outstanding_amount > 0" class="text-[11px] font-semibold text-amber-600">
+                  <div v-if="inv.outstanding_amount > 0" class="text-2xs font-semibold text-amber-600">
                     Due: ₹{{ formatCurrency(inv.outstanding_amount) }}
                   </div>
-                  <div v-else class="text-[11px] font-semibold text-emerald-600">Fully Paid</div>
+                  <div v-else class="text-2xs font-semibold text-emerald-600">Fully Paid</div>
                 </div>
 
                 <button
@@ -80,7 +64,7 @@
                   Pay Now
                 </button>
                 <button
-                  v-else
+                  v-if="inv.paid_amount > 0"
                   type="button"
                   @click="viewReceipt(inv.name)"
                   class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 transition"
@@ -100,7 +84,7 @@
 
             <!-- Itemized Breakdown -->
             <div v-if="expanded[inv.name]" class="bg-slate-50 border border-slate-200/80 rounded-lg p-3.5 text-xs">
-              <div class="font-semibold uppercase text-[10px] tracking-wider text-slate-500 mb-2">
+              <div class="font-semibold text-xs text-slate-500 mb-2">
                 Itemized Fee Breakdown
               </div>
               <div class="space-y-1.5">
@@ -110,12 +94,12 @@
                 </div>
               </div>
               <div v-if="inv.payments?.length" class="mt-3 pt-2.5 border-t border-slate-200">
-                <div class="font-semibold uppercase text-[10px] tracking-wider text-slate-500 mb-1">
+                <div class="font-semibold text-xs text-slate-500 mb-1">
                   Linked Payment Entries
                 </div>
                 <div v-for="pe in inv.payments" :key="pe.name" class="flex justify-between text-emerald-700">
                   <span>{{ pe.name }} ({{ pe.mode_of_payment }} · {{ pe.reference_no }})</span>
-                  <span class="font-semibold">₹{{ formatCurrency(pe.allocated_amount) }} on {{ pe.posting_date }}</span>
+                  <span class="font-semibold">₹{{ formatCurrency(pe.allocated_amount) }} on {{ $date(pe.posting_date) }}</span>
                 </div>
               </div>
             </div>
@@ -125,7 +109,7 @@
     </div>
 
     <!-- Simulated Checkout Modal -->
-    <div v-if="checkoutInv" class="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4 print:hidden">
+    <div v-if="checkoutInv" class="fixed inset-0 z-50 bg-slate-900/60 modal-scrim flex items-center justify-center p-4 print:hidden">
       <div class="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
         <div class="flex items-center justify-between">
           <h3 class="text-base font-bold text-slate-900">Complete Fee Payment</h3>
@@ -149,7 +133,7 @@
             class="rounded-lg border py-2 text-xs font-semibold transition"
             :class="
               payMethod === m
-                ? 'border-[#0f172a] bg-[#0f172a] text-white'
+                ? 'border-navy bg-navy text-white'
                 : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
             "
           >
@@ -174,7 +158,7 @@
           </div>
           <div v-else>
             <label class="block font-semibold text-slate-600 mb-1">Select Bank</label>
-            <select v-model="payDetails.bank" class="w-full rounded-lg border border-slate-200 px-3 py-2">
+            <select v-model="payDetails.bank" class="w-full rounded-lg border border-slate-200 pl-3 pr-8 py-2">
               <option>State Bank of India</option>
               <option>HDFC Bank</option>
               <option>ICICI Bank</option>
@@ -210,8 +194,11 @@
 </template>
 
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
-import { ChevronDown, Printer } from 'lucide-vue-next'
+import SkeletonRows from '@/components/SkeletonRows.vue'
+import StatCard from '@/components/StatCard.vue'
+import { daysUntil, formatDate, plural } from '@/lib/format'
+import { computed, onMounted, reactive, ref } from 'vue'
+import { ChevronDown, Printer, Receipt, CheckCircle2, Clock } from 'lucide-vue-next'
 import { portalCall } from '@/lib/api'
 import { useAuthStore } from '@/stores/auth'
 import FeeReceiptModal from '@/components/FeeReceiptModal.vue'
@@ -220,6 +207,20 @@ import OdooControlPanel from '@/components/odoo/OdooControlPanel.vue'
 const auth = useAuthStore()
 const summary = ref({})
 const invoices = ref([])
+// The unpaid invoice that is due first
+const nextDue = computed(() => {
+  const due = invoices.value
+    .filter((i) => i.outstanding_amount > 0 && i.due_date)
+    .sort((a, b) => a.due_date.localeCompare(b.due_date))[0]
+  return due ? { date: due.due_date, days: daysUntil(due.due_date) } : null
+})
+const dueHint = computed(() => {
+  if (!summary.value.outstanding_amount) return 'Nothing due'
+  if (!nextDue.value) return plural(summary.value.unpaid_count, 'unpaid invoice')
+  const { days, date } = nextDue.value
+  if (days === 0) return 'Due today'
+  return days > 0 ? `Due in ${plural(days, 'day')}, on ${formatDate(date)}` : `Overdue by ${plural(-days, 'day')}`
+})
 const loading = ref(true)
 const error = ref('')
 const toast = ref('')

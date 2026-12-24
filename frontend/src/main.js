@@ -4,6 +4,7 @@ import { createApp } from 'vue'
 import router from './router'
 import App from './App.vue'
 import { createPinia } from 'pinia'
+import { formatDate, plural } from '@/lib/format'
 // import '../polyfills'
 
 import {
@@ -19,6 +20,8 @@ import {
 let pinia = createPinia()
 
 let app = createApp(App)
+app.config.globalProperties.$date = formatDate
+app.config.globalProperties.$plural = plural
 
 setConfig('resourceFetcher', frappeRequest)
 
