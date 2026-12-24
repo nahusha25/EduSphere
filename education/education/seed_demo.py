@@ -247,13 +247,17 @@ def reset_and_seed_demo():
         dept_map[d_name] = existing
 
     # 1. Academic Year & Term
+    # Classes and exams are seeded around today, so the term must always cover the coming weeks
+    term_end = max(date(2026, 12, 20), date.today() + timedelta(weeks=6))
+    next_term_start = term_end + timedelta(weeks=3)
+    next_term_end = next_term_start + timedelta(days=135)
     ay_name = "2026-27"
     frappe.get_doc(
         {
             "doctype": "Academic Year",
             "academic_year_name": ay_name,
             "year_start_date": "2026-08-01",
-            "year_end_date": "2027-05-31",
+            "year_end_date": max(date(2027, 5, 31), next_term_end).isoformat(),
         }
     ).insert(ignore_permissions=True)
 
@@ -263,7 +267,7 @@ def reset_and_seed_demo():
             "academic_year": ay_name,
             "term_name": "Fall 2026",
             "term_start_date": "2026-08-01",
-            "term_end_date": "2026-12-20",
+            "term_end_date": term_end.isoformat(),
         }
     ).insert(ignore_permissions=True)
     term_name = term_doc.name
@@ -274,8 +278,8 @@ def reset_and_seed_demo():
             "doctype": "Academic Term",
             "academic_year": ay_name,
             "term_name": "Spring 2027",
-            "term_start_date": "2027-01-10",
-            "term_end_date": "2027-05-25",
+            "term_start_date": next_term_start.isoformat(),
+            "term_end_date": next_term_end.isoformat(),
         }
     ).insert(ignore_permissions=True)
 
