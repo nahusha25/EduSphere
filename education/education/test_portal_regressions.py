@@ -15,7 +15,9 @@ from education.education import (
     portal_fees,
     portal_notices,
     portal_sync,
+    portal_timetable,
 )
+from education.patches.v16_0 import copy_rooms_to_classrooms
 
 ADMIN = {"role": "admin", "user": "Administrator", "profile_id": "Administrator", "image": ""}
 STUDENT = {"role": "student", "user": "s@example.com", "profile_id": "STU-X", "image": "/private/files/me.png"}
@@ -121,3 +123,29 @@ class TestPortalRegressions(FrappeTestCase):
         with patch.object(portal_fees, "get_school_company", return_value="Some Other Company"):
             self.assertEqual(portal_fees._get_company_context("Invoice Co")[0], "Invoice Co")
             self.assertEqual(portal_fees._get_company_context()[0], "Some Other Company")
+
+    def test_rooms_added_in_the_portal_can_be_scheduled(self):
+        with as_user(ADMIN), patch.object(frappe.db, "commit"):
+            room = portal_academics.save_room("Regression Room", seating_capacity=30)
+            listed = {r["name"] for r in portal_academics.get_academics_rooms()["rooms"]}
+            offered = {r["name"] for r in portal_timetable.get_timetable_options()["rooms"]}
+        self.assertIn(room["name"], listed)
+        self.assertIn(room["name"], offered)
+        # The class form must offer the same records that a class links to
+        self.assertTrue(frappe.db.exists(frappe.get_meta("Course Schedule").get_options("room"), room["name"]))
+
+    def test_older_rooms_are_copied_and_classes_keep_their_room(self):
+        rooms = [
+            frappe.get_doc(
+                {"doctype": "Room", "room_name": "Regression Old Room", "room_number": "9", "seating_capacity": "40"}
+            ).insert(ignore_permissions=True)
+            for _copy in range(2)
+        ]
+        schedule = frappe.new_doc("Course Schedule")
+        schedule.update({"name": "REGRESSION-CLASS", "room": rooms[0].name})
+        schedule.db_insert()
+        for _run in range(2):  # running it again must not fail or duplicate
+            copy_rooms_to_classrooms.execute()
+        copied = frappe.get_all("Classroom", {"room_name": ["like", "Regression Old Room%"]}, pluck="seating_capacity")
+        self.assertEqual(copied, [40, 40])
+        self.assertEqual(frappe.db.get_value("Course Schedule", schedule.name, "room"), "Regression Old Room")

@@ -93,7 +93,7 @@ def get_student_courses():
                     "date": str(upcoming.schedule_date),
                     "from_time": _fmt_time(upcoming.from_time),
                     "to_time": _fmt_time(upcoming.to_time),
-                    "room_name": frappe.db.get_value("Room", upcoming.room, "room_name") or upcoming.room or "",
+                    "room_name": frappe.db.get_value("Classroom", upcoming.room, "room_name") or upcoming.room or "",
                 }
                 if upcoming
                 else None,
